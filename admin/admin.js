@@ -32,7 +32,6 @@
     { v: 'member', l: '成员' },
     { v: 'core', l: '管理层' },
     { v: 'thanks', l: '特别鸣谢' },
-    { v: 'alumni', l: '老朋友' },
   ];
   const OPT_KIND = [
     { v: 'notice', l: '公告' },
@@ -350,20 +349,17 @@
         { k: 'titles', label: '分组标题（跳转按钮和各段大标题共用）', type: 'group', fields: [
           { k: 'core', label: '第一段', type: 'text' },
           { k: 'team', label: '第二段', type: 'text' },
-          { k: 'thanks', label: '第三段', type: 'text' },
-          { k: 'alumni', label: '第四段', type: 'text' },
+          { k: 'thanks', label: '第三段（特别鸣谢）', type: 'text' },
         ] },
         { k: 'count_format', label: '人数写法（{n} 会替换成实际人数）', type: 'group', fields: [
           { k: 'core', label: '第一段计数', type: 'text' },
           { k: 'team', label: '第二段计数', type: 'text' },
           { k: 'thanks', label: '第三段计数', type: 'text' },
-          { k: 'alumni', label: '第四段计数', type: 'text' },
         ] },
         { k: 'notes', label: '各分组说明', type: 'group', fields: [
           { k: 'core', label: '管理层', type: 'area' },
           { k: 'team', label: '成员', type: 'area' },
           { k: 'thanks', label: '特别鸣谢', type: 'area' },
-          { k: 'alumni', label: '老朋友', type: 'area' },
         ] },
       ],
     },

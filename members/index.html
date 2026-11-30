@@ -54,7 +54,6 @@
       <a href="#core" data-copy="members.titles.core">管理层</a>
       <a href="#team" data-copy="members.titles.team">成员</a>
       <a href="#thanks" data-copy="members.titles.thanks">特别鸣谢</a>
-      <a href="#alumni" data-copy="members.titles.alumni">老朋友</a>
     </div>
   </div>
 </div>
@@ -196,46 +195,38 @@
       </div>
       <p class="grp-note" data-reveal style="--d:40ms" data-copy="members.notes.thanks">这些人不在名单里，但这块地上有几样东西是他们的。</p>
 
-      <ul class="thanks" id="thanksList">
-        <li data-reveal>
-          <b>服主</b>
-          <span>把这块地和服务器交给我们折腾，几年下来没提过一次要求。</span>
-          <em>服务器</em>
-        </li>
-        <li data-reveal style="--d:40ms">
-          <b>材质组</b>
-          <span>主城的瓦片是照着他们的包改的，改完还回过头教我们怎么调。</span>
-          <em>材质</em>
-        </li>
-        <li data-reveal style="--d:80ms">
-          <b>隔壁沙洲</b>
-          <span>灯会的灯笼样式是找他们借的，顺手还借了两个会红石的人。</span>
-          <em>合作</em>
-        </li>
-        <li data-reveal style="--d:120ms">
-          <b>技术组</b>
-          <span>卡顿的那几个晚上，是他们在后台看日志，我们只管在群里骂。</span>
-          <em>运维</em>
-        </li>
-        <li data-reveal style="--d:160ms">
-          <b>匿名</b>
-          <span>有人往公共仓库塞了一整箱石英，到现在不知道是谁。</span>
-          <em>物资</em>
-        </li>
-      </ul>
-    </section>
-
-    <section class="grp" id="alumni">
-      <div class="grp-head" data-reveal>
-        <h2 data-copy="members.titles.alumni">老朋友</h2>
-        <span class="grp-count" id="alumniCount">已离开 · 名字不删</span>
-      </div>
-      <p class="grp-note" data-reveal style="--d:40ms" data-copy="members.notes.alumni">已经不在了，主城好几栋楼还是他们起的。哪天想回来，位置留着。</p>
-
-      <div class="alumni" id="alumniGrid">
-        <div class="alum" data-reveal><b>成员 H</b><small>2021–2022</small><span>去当兵了，号一直留着</span></div>
-        <div class="alum" data-reveal style="--d:40ms"><b>成员 I</b><small>2021–2023</small><span>工作搬走，偶尔上线看一眼</span></div>
-        <div class="alum" data-reveal style="--d:80ms"><b>成员 J</b><small>2022–2024</small><span>现在只在群里出现</span></div>
+      <!-- 和成员卡同款结构：头像 / 名字 / 类型 / 为什么谢 -->
+      <div class="members" id="thanksList">
+        <article class="member" data-reveal>
+          <div class="avatar">服</div>
+          <h3>服主</h3>
+          <div class="m-role">服务器</div>
+          <p>把这块地和服务器交给我们折腾，几年下来没提过一次要求。</p>
+        </article>
+        <article class="member" data-reveal style="--d:40ms">
+          <div class="avatar">材</div>
+          <h3>材质组</h3>
+          <div class="m-role">材质</div>
+          <p>主城的瓦片是照着他们的包改的，改完还回过头教我们怎么调。</p>
+        </article>
+        <article class="member" data-reveal style="--d:80ms">
+          <div class="avatar">沙</div>
+          <h3>隔壁沙洲</h3>
+          <div class="m-role">合作</div>
+          <p>灯会的灯笼样式是找他们借的，顺手还借了两个会红石的人。</p>
+        </article>
+        <article class="member" data-reveal style="--d:120ms">
+          <div class="avatar">技</div>
+          <h3>技术组</h3>
+          <div class="m-role">运维</div>
+          <p>卡顿的那几个晚上，是他们在后台看日志，我们只管在群里骂。</p>
+        </article>
+        <article class="member" data-reveal style="--d:160ms">
+          <div class="avatar">匿</div>
+          <h3>匿名</h3>
+          <div class="m-role">物资</div>
+          <p>有人往公共仓库塞了一整箱石英，到现在不知道是谁。</p>
+        </article>
       </div>
     </section>
 

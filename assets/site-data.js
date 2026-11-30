@@ -305,15 +305,7 @@
     </article>`;
   };
 
-  const thanksRow = (m) => `<li data-reveal>
-      <b>${esc(m.name)}</b>
-      <span>${esc(m.note || '')}</span>
-      <em>${esc(m.tags || '')}</em>
-    </li>`;
-
-  const alumniRow = (m) => `<div class="alum" data-reveal>
-      <b>${esc(m.name)}</b><small>${esc(m.since || '')}</small><span>${esc(m.note || '')}</span>
-    </div>`;
+  const thanksRow = (m) => memberCard(m); // 鸣谢卡和成员卡同款：头像 / 名字 / 类型 / 说明
 
   const workCard = (w) => `<a class="work" href="${esc(w.link || '#')}" data-cat="${esc(w.category || 'build')}" data-reveal>
       <div class="plate">
@@ -375,7 +367,6 @@
     const membersBox = $('.members');
     const coreGrid = $('#coreGrid');
     const thanksList = $('#thanksList');
-    const alumniGrid = $('#alumniGrid');
     const worksGrid = $('#worksGrid');
     const eventsBox = $('.events');
     const townBox = $('.town');
@@ -429,7 +420,6 @@
         const core = by('core');
         const members = by('member');
         const thanks = by('thanks');
-        const alumni = by('alumni');
 
         if (core.length) {
           touched = swap(coreGrid, core.map((m, i) => coreCard(m, i === 0)).join('')) || touched;
@@ -448,12 +438,6 @@
           reveal(thanksList);
           const c = $('#thanksCount');
           if (c) c.textContent = fmtCount('thanks', thanks.length, '{n} 位');
-        }
-        if (alumni.length) {
-          touched = swap(alumniGrid, alumni.map(alumniRow).join('')) || touched;
-          reveal(alumniGrid);
-          const c = $('#alumniCount');
-          if (c) c.textContent = fmtCount('alumni', alumni.length, '已离开 · {n} 人');
         }
       }
     }

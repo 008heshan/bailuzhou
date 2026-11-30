@@ -224,20 +224,17 @@ insert into public.settings (key, value, note) values
     "titles": {
       "core": "管理层",
       "team": "成员",
-      "thanks": "特别鸣谢",
-      "alumni": "老朋友"
+      "thanks": "特别鸣谢"
     },
     "count_format": {
       "core": "{n} 人",
       "team": "{n} 人 · 还差你",
-      "thanks": "{n} 位",
-      "alumni": "已离开 · {n} 人"
+      "thanks": "{n} 位"
     },
     "notes": {
       "core":   "管理层不管进度，管的是出了问题谁去答话。多数说完就算数。",
       "team":   "按加入时间排，分组只是主要归属，实际经常串着干。",
-      "thanks": "这些人不在名单里，但这块地上有几样东西是他们的。",
-      "alumni": "已经不在了，主城好几栋楼还是他们起的。哪天想回来，位置留着。"
+      "thanks": "这些人不在名单里，但这块地上有几样东西是他们的。"
     }
   }'::jsonb, '成员页首屏、分组标题、人数写法与各分组说明')
 on conflict (key) do update set value = public.settings.value || excluded.value;
