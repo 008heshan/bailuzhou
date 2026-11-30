@@ -382,12 +382,18 @@
     const eventsBox = $('.events');
     const townBox = $('.town');
 
-    // 1) 全站文案：任何页面都先跑一遍（失败就保持页面里写死的兜底）
-    try {
-      const rows = await api('settings', 'select=key,value');
-      rows.forEach((r) => { COPY[r.key] = r.value; });
-    } catch (e) { /* 后端没配 / 网络挂了：文案保持静态 */ }
-    const copyTouched = applyCopy();
+    // 1) 全站文案：跟页面数据并行拉；文案一到就先亮文字，列表等数据到位再亮
+    let copyTouched = false;
+    const copyLoad = api('settings', 'select=key,value')
+      .then((rows) => {
+        rows.forEach((r) => { COPY[r.key] = r.value; });
+        copyTouched = applyCopy();
+      })
+      .catch(() => { /* 后端没配 / 网络挂了：文案保持静态 */ })
+      .finally(() => {
+        // 文字层先揭幕；.cms-wait 的列表容器要等 cms-ready
+        document.documentElement.classList.add('cms-copy');
+      });
 
     if (feedList) need.push(api('posts', 'select=*&status=eq.published&order=pinned.desc,created_at.desc'));
     if (postList) need.push(api('articles', 'select=*&status=eq.published&order=pinned.desc,published_on.desc'));
@@ -474,7 +480,10 @@
         reveal(townBox);
       }
     }
-    // 文案和数据都就位了：揭开遮罩，让内容一起淡入
+    // 文案阶段收尾（通常早就完成了，这里只是兜个底）
+    await copyLoad;
+
+    // 数据也就位了：揭开列表遮罩，让内容一起淡入
     document.documentElement.classList.add('cms-ready');
     document.dispatchEvent(new CustomEvent('bz:ready'));
 

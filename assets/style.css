@@ -115,6 +115,14 @@ img { display: block; max-width: 100%; }
 .js [data-copy-list],
 .js [data-copy-progress],
 .js .cms-wait { opacity: 0; }
+/* 第一级：文案到了就先亮文字（列表容器还要等数据） */
+.js.cms-copy [data-copy],
+.js.cms-copy [data-copy-list],
+.js.cms-copy [data-copy-progress] {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+/* 第二级：数据也到了，列表一起淡入 */
 .js.cms-ready [data-copy],
 .js.cms-ready [data-copy-list],
 .js.cms-ready [data-copy-progress],
