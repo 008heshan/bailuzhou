@@ -107,6 +107,22 @@ a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
 ::selection { background: rgba(31, 111, 107, 0.16); }
 
+/* ---------- 50 CMS 数据层遮罩 ----------
+   后台数据替换兜底内容之前，先把这些区域压成透明，
+   免得旧文案/假卡片在刷新时闪一下。site-data.js 就位后
+   给 <html> 加 cms-ready，一起淡入。保险丝在 app.js（2.5s）。 */
+.js [data-copy],
+.js [data-copy-list],
+.js [data-copy-progress],
+.js .cms-wait { opacity: 0; }
+.js.cms-ready [data-copy],
+.js.cms-ready [data-copy-list],
+.js.cms-ready [data-copy-progress],
+.js.cms-ready .cms-wait {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
 /* ---------- 02 通用组件 ---------- */
 .nav {
   position: fixed;

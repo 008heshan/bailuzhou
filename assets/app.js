@@ -13,6 +13,14 @@
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  /* ---------- 遮罩保险丝 ----------
+     CMS 数据层（site-data.js）就位后会给 <html> 加 cms-ready；
+     万一它没加载或卡住，2.5 秒后强制亮出页面，绝不让人干等。 */
+  window.setTimeout(() => {
+    document.documentElement.classList.add('cms-ready');
+    document.dispatchEvent(new CustomEvent('bz:ready'));
+  }, 2500);
+
   /* ---------- Minecraft 皮肤头像 ----------
      写了正版 ID 就拿皮肤正脸当头像；两个源轮着试，
      都取不到再把头像换回那个字。静态卡片用 data-mc="ID" 标记。 */

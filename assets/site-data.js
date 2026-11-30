@@ -7,8 +7,15 @@
   'use strict';
 
   const cfg = window.BAILUZHOU_BACKEND || {};
-  if (!cfg.url || !cfg.anonKey) return; // 没配后端：什么都不做
-  if (!window.fetch) return;
+  if (!cfg.url || !cfg.anonKey) {
+    // 没配后端：页面就用兜底内容，立刻揭开遮罩别让人等
+    document.documentElement.classList.add('cms-ready');
+    return;
+  }
+  if (!window.fetch) {
+    document.documentElement.classList.add('cms-ready');
+    return;
+  }
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -100,7 +107,11 @@
   const reveal = (root) => {
     const els = Array.from(root.querySelectorAll('[data-reveal]'));
     els.forEach((el, i) => el.style.setProperty('--d', i * 45 + 'ms'));
-    requestAnimationFrame(() => els.forEach((el) => el.classList.add('is-in')));
+    const show = () => requestAnimationFrame(() =>
+      els.forEach((el) => el.classList.add('is-in')));
+    // 遮罩没揭开前先别播进场动画，等 cms-ready 一起淡入
+    if (document.documentElement.classList.contains('cms-ready')) show();
+    else document.addEventListener('bz:ready', show, { once: true });
   };
 
   function applyCopy() {
@@ -463,9 +474,13 @@
         reveal(townBox);
       }
     }
-    // 2) 社区页真实统计（后端没取到文案 = 后端多半没配，保持「—」别写 0）
+    // 文案和数据都就位了：揭开遮罩，让内容一起淡入
+    document.documentElement.classList.add('cms-ready');
+    document.dispatchEvent(new CustomEvent('bz:ready'));
+
+    // 社区页真实统计：数字晚一点填没关系，别挡着页面亮出来
     if (document.querySelector('[data-stat]') && Object.keys(COPY).length) {
-      await applyStats(feedRows || [], articleRows || []);
+      applyStats(feedRows || [], articleRows || []);
     }
 
     if (copyTouched || touched) document.dispatchEvent(new CustomEvent('bz:render'));
