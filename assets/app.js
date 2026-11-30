@@ -393,29 +393,36 @@
   });
 
   /* ---------- FAQ 手风琴 ---------- */
-  const items = document.querySelectorAll('.faq-item');
-  items.forEach((item) => {
-    const btn = item.querySelector('.faq-q');
-    const panel = item.querySelector('.faq-a');
-    if (!btn || !panel) return;
+  /* 文案可能由后台数据渲染（site-data.js），所以挂成函数，
+     初次和 bz:render 后都对没绑过的条目补绑。 */
+  const initFaq = () => {
+    document.querySelectorAll('.faq-item').forEach((item) => {
+      if (item.dataset.faqBound) return;
+      const btn = item.querySelector('.faq-q');
+      const panel = item.querySelector('.faq-a');
+      if (!btn || !panel) return;
+      item.dataset.faqBound = '1';
 
-    btn.addEventListener('click', () => {
-      const open = item.classList.contains('open');
+      btn.addEventListener('click', () => {
+        const open = item.classList.contains('open');
 
-      items.forEach((other) => {
-        if (other === item) return;
-        other.classList.remove('open');
-        const ob = other.querySelector('.faq-q');
-        const op = other.querySelector('.faq-a');
-        if (ob) ob.setAttribute('aria-expanded', 'false');
-        if (op) op.style.height = '0px';
+        document.querySelectorAll('.faq-item.open').forEach((other) => {
+          if (other === item) return;
+          other.classList.remove('open');
+          const ob = other.querySelector('.faq-q');
+          const op = other.querySelector('.faq-a');
+          if (ob) ob.setAttribute('aria-expanded', 'false');
+          if (op) op.style.height = '0px';
+        });
+
+        item.classList.toggle('open', !open);
+        btn.setAttribute('aria-expanded', String(!open));
+        panel.style.height = open ? '0px' : `${panel.scrollHeight}px`;
       });
-
-      item.classList.toggle('open', !open);
-      btn.setAttribute('aria-expanded', String(!open));
-      panel.style.height = open ? '0px' : `${panel.scrollHeight}px`;
     });
-  });
+  };
+  initFaq();
+  document.addEventListener('bz:render', initFaq);
 
   window.addEventListener('resize', () => {
     document.querySelectorAll('.faq-item.open .faq-a').forEach((panel) => {

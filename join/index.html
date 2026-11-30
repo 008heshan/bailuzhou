@@ -47,16 +47,16 @@
 
 <div class="page-head">
   <div class="wrap">
-    <div class="kicker" data-reveal>JOIN</div>
-    <h1 data-reveal style="--d:60ms">怎么加入</h1>
-    <p class="lede" data-reveal style="--d:120ms">四步，没有笔试，也不看你在线多少小时。我们只看两件事：你想做什么，以及你愿不愿意把它做完。</p>
+    <div class="kicker" data-reveal data-copy="join.kicker">JOIN</div>
+    <h1 data-reveal style="--d:60ms" data-copy="join.title">怎么加入</h1>
+    <p class="lede" data-reveal style="--d:120ms" data-copy="join.lede">四步，没有笔试，也不看你在线多少小时。我们只看两件事：你想做什么，以及你愿不愿意把它做完。</p>
   </div>
 </div>
 
 <main class="section" style="padding-top:0">
   <div class="wrap join-layout">
 
-    <div class="path">
+    <div class="path" data-copy-list="join.steps" data-copy-render="join-steps">
 
       <div class="path-step" data-reveal>
         <span class="dot">01</span>
@@ -85,14 +85,14 @@
     </div>
 
     <aside class="apply-card" data-reveal style="--d:120ms">
-      <div class="t-k">APPLY</div>
-      <h3>现在报名</h3>
-      <p>点下面的按钮进群，群公告里有报名表。进群先别急着说话，把公告看完，能少问很多问题。</p>
-      <a class="btn btn-primary" href="#">
+      <div class="t-k" data-copy="join.apply.label">APPLY</div>
+      <h3 data-copy="join.apply.title">现在报名</h3>
+      <p data-copy="join.apply.desc">点下面的按钮进群，群公告里有报名表。进群先别急着说话，把公告看完，能少问很多问题。</p>
+      <a class="btn btn-primary" href="#" data-copy="join.apply.btn" data-copy-href="join.apply.href">
         进群 / 填表
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
-      <div class="apply-meta">
+      <div class="apply-meta" data-copy-list="join.apply.meta" data-copy-render="apply-meta">
         <span>群号 / 链接：待填</span>
         <span>报名表：待填</span>
         <span>一般 3 天内回复</span>
@@ -105,9 +105,9 @@
 <section class="section">
   <div class="wrap">
     <div class="kicker" data-reveal>FAQ</div>
-    <h2 data-reveal style="--d:60ms;margin-bottom:26px">常见问题</h2>
+    <h2 data-reveal style="--d:60ms;margin-bottom:26px" data-copy="join.faq_title">常见问题</h2>
 
-    <div class="faq" data-reveal style="--d:120ms">
+    <div class="faq" data-reveal style="--d:120ms" data-copy-list="join.faq" data-copy-render="faq">
       <div class="faq-item">
         <button class="faq-q" type="button" aria-expanded="false">
           白鹭洲和服务器官方是什么关系？
@@ -144,8 +144,8 @@
   <div class="wrap">
     <div class="foot-in">
       <div>
-        <div class="foot-brand">白鹭洲</div>
-        <p class="foot-note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+        <div class="foot-brand" data-copy="site.name">白鹭洲</div>
+        <p class="foot-note" data-copy="footer.note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/about/">关于</a>
@@ -157,12 +157,14 @@
       </nav>
     </div>
     <div class="foot-bottom">
-      <span>© <span id="year">2026</span> 白鹭洲 · bailuzhou.top</span>
-      <span>由 Cloudflare Pages 托管</span>
+      <span>© <span id="year">2026</span> <span data-copy="footer.copyright">白鹭洲 · bailuzhou.top</span></span>
+      <span data-copy="footer.hosting">由 Cloudflare Pages 托管</span>
     </div>
   </div>
 </footer>
 
 <script src="/assets/app.js?v=20261201n" defer></script>
+<script src="/assets/backend-config.js?v=20261201n" defer></script>
+<script src="/assets/site-data.js?v=20261201n" defer></script>
 </body>
 </html>

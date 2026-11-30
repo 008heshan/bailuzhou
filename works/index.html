@@ -47,16 +47,16 @@
 
 <div class="page-head">
   <div class="wrap">
-    <div class="kicker" data-reveal>WORKS</div>
-    <h1 data-reveal style="--d:60ms">做过的事</h1>
-    <p class="lede" data-reveal style="--d:120ms">按一批一批的工程排下来。点开看细节和图 —— 图还没补，先把位置留着。</p>
+    <div class="kicker" data-reveal data-copy="works.kicker">WORKS</div>
+    <h1 data-reveal style="--d:60ms" data-copy="works.title">做过的事</h1>
+    <p class="lede" data-reveal style="--d:120ms" data-copy="works.lede">按一批一批的工程排下来。点开看细节和图 —— 图还没补，先把位置留着。</p>
   </div>
 </div>
 
 <main class="section" style="padding-top:0">
   <div class="wrap">
     <div class="works-toolbar" data-reveal>
-      <span>6 个条目 · 示例内容，替换成真实工程</span>
+      <span><b data-stat="works-count">6</b> 个条目 · <span data-copy="works.note">示例内容，替换成真实工程</span></span>
       <div class="filters" role="group" aria-label="按类型筛选">
         <button class="filter is-active" type="button" data-filter="all">全部</button>
         <button class="filter" type="button" data-filter="build">建筑</button>
@@ -147,8 +147,8 @@
   <div class="wrap">
     <div class="foot-in">
       <div>
-        <div class="foot-brand">白鹭洲</div>
-        <p class="foot-note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+        <div class="foot-brand" data-copy="site.name">白鹭洲</div>
+        <p class="foot-note" data-copy="footer.note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/about/">关于</a>
@@ -160,8 +160,8 @@
       </nav>
     </div>
     <div class="foot-bottom">
-      <span>© <span id="year">2026</span> 白鹭洲 · bailuzhou.top</span>
-      <span>由 Cloudflare Pages 托管</span>
+      <span>© <span id="year">2026</span> <span data-copy="footer.copyright">白鹭洲 · bailuzhou.top</span></span>
+      <span data-copy="footer.hosting">由 Cloudflare Pages 托管</span>
     </div>
   </div>
 </footer>

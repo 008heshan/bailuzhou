@@ -47,9 +47,9 @@
 
 <div class="page-head is-compact">
   <div class="wrap">
-    <div class="kicker" data-reveal>COMMUNITY</div>
-    <h1 data-reveal style="--d:60ms">社区</h1>
-    <p class="lede" data-reveal style="--d:120ms">征集、委托、纪录、工单，加上长一点的复盘和方法。谁在做、做到哪一步、还缺谁，都在这一页。</p>
+    <div class="kicker" data-reveal data-copy="community.kicker">COMMUNITY</div>
+    <h1 data-reveal style="--d:60ms" data-copy="community.title">社区</h1>
+    <p class="lede" data-reveal style="--d:120ms" data-copy="community.lede">征集、委托、纪录、工单，加上长一点的复盘和方法。谁在做、做到哪一步、还缺谁，都在这一页。</p>
   </div>
 </div>
 
@@ -60,7 +60,7 @@
     <aside class="rail rail-left">
       <div class="rail-card" data-reveal>
         <div class="rail-title">我的社区 <span>MINE</span></div>
-        <p class="rail-note">登录后可以点赞、登记报名、查看自己的分享和工单进度。</p>
+        <p class="rail-note" data-copy="community.mine_note">登录后可以点赞、登记报名、查看自己的分享和工单进度。</p>
         <div class="rail-actions">
           <a class="rail-btn is-solid" href="/account/">登录</a>
           <a class="rail-btn" href="#" data-publish>投稿</a>
@@ -73,17 +73,17 @@
       </div>
 
       <div class="rail-card" data-reveal style="--d:60ms">
-        <div class="rail-title">今日小事 <span>DAILY</span></div>
+        <div class="rail-title"><span data-copy="community.daily.label">今日小事</span> <span>DAILY</span></div>
         <div class="task">
-          <div class="task-name">把河岸栈道的栏杆补齐，还差 11 段。</div>
-          <div class="task-bar"><i></i></div>
-          <div class="task-meta"><span>35%</span><span>剩 2 天</span></div>
+          <div class="task-name" data-copy="community.daily.name">把河岸栈道的栏杆补齐，还差 11 段。</div>
+          <div class="task-bar" data-copy-progress="community.daily.progress"><i></i></div>
+          <div class="task-meta"><span data-copy="community.daily.left">35%</span><span data-copy="community.daily.right">剩 2 天</span></div>
         </div>
       </div>
 
       <div class="rail-card" data-reveal style="--d:120ms">
         <div class="rail-title">我的最近动态 <span>FEED</span></div>
-        <p class="rail-empty">登录后这里会出现你的动态。</p>
+        <p class="rail-empty" data-copy="community.feed_hint">登录后这里会出现你的动态。</p>
       </div>
     </aside>
 
@@ -93,7 +93,7 @@
       <div class="feed-bar" data-reveal>
         <div class="tabs" role="tablist" aria-label="内容视图">
           <button class="tab is-active" type="button" role="tab" aria-selected="true" data-view="dynamics">动态</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-view="articles">文章<i>5</i></button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-view="articles">文章<i data-stat="articles">5</i></button>
           <a class="tab" href="/events/">活动</a>
         </div>
         <a class="publish" href="#" data-publish>＋ 发布</a>
@@ -195,7 +195,7 @@
 
         </div>
 
-        <p class="feed-empty" hidden>这一类还没有帖子，先看看别的。</p>
+        <p class="feed-empty" hidden data-copy="community.feed_empty">这一类还没有帖子，先看看别的。</p>
       </div>
 
       <!-- 文章视图 -->
@@ -261,9 +261,9 @@
         </div>
 
         <div class="contrib">
-          <h3>想在这里写点东西？</h3>
-          <p>文章是共用的：工程复盘、方法、记录、乃至一次失败的尝试，都可以写。写好后交给运营组，或者直接在群里丢初稿。署名用你的游戏 ID，分组会自动带上。</p>
-          <p style="margin-top:10px"><a href="/join/">加入我们 →</a></p>
+          <h3 data-copy="community.contrib.title">想在这里写点东西？</h3>
+          <p data-copy="community.contrib.desc">文章是共用的：工程复盘、方法、记录、乃至一次失败的尝试，都可以写。写好后交给运营组，或者直接在群里丢初稿。署名用你的游戏 ID，分组会自动带上。</p>
+          <p style="margin-top:10px"><a href="/join/" data-copy="community.contrib.link">加入我们 →</a></p>
         </div>
 
       </div>
@@ -274,49 +274,53 @@
     <aside class="rail rail-right">
 
       <div class="rail-card" data-reveal>
-        <div class="rail-title">社区今日 <span>173 人在线</span></div>
+        <div class="rail-title">社区今日 <span>成员 <b data-stat="members">—</b> 人</span></div>
         <div class="stat-grid">
-          <div class="stat-cell"><span class="k">今日</span><b data-count="10">10</b></div>
-          <div class="stat-cell"><span class="k">昨日</span><b data-count="10">10</b></div>
-          <div class="stat-cell"><span class="k">帖子</span><b data-count="691">691</b></div>
-          <div class="stat-cell"><span class="k">参与过</span><b data-count="161">161</b></div>
+          <div class="stat-cell"><span class="k">今日</span><b data-stat="today">—</b></div>
+          <div class="stat-cell"><span class="k">昨日</span><b data-stat="yesterday">—</b></div>
+          <div class="stat-cell"><span class="k">帖子</span><b data-stat="posts">—</b></div>
+          <div class="stat-cell"><span class="k">参与过</span><b data-stat="people">—</b></div>
         </div>
       </div>
 
       <div class="rail-card" data-reveal style="--d:60ms">
-        <div class="rail-title">正在征集 <span>OPEN</span></div>
-        <div class="recruit">
-          <h4>【社区征集】下一期建什么？由你定</h4>
-          <div class="meta"><span>剩余 14 天</span><b>38 人参与</b></div>
-        </div>
-        <div class="recruit">
-          <h4>冬日灯会 · 灯笼样式征集</h4>
-          <div class="meta"><span>剩余 9 天</span><b>12 人参与</b></div>
+        <div class="rail-title"><span data-copy="community.recruiting.label">正在征集</span> <span>OPEN</span></div>
+        <div data-copy-list="community.recruiting.items" data-copy-render="recruit-list">
+          <div class="recruit">
+            <h4>【社区征集】下一期建什么？由你定</h4>
+            <div class="meta"><span>剩余 14 天</span><b>38 人参与</b></div>
+          </div>
+          <div class="recruit">
+            <h4>冬日灯会 · 灯笼样式征集</h4>
+            <div class="meta"><span>剩余 9 天</span><b>12 人参与</b></div>
+          </div>
         </div>
       </div>
 
       <div class="rail-card" data-reveal style="--d:120ms">
-        <div class="rail-title">正在找人 <span>HIRING</span></div>
-        <div class="help-row"><div><b>施工组</b><small>会搭架子，能来周末两天</small></div><span>缺 2 人</span></div>
-        <div class="help-row"><div><b>设计组</b><small>能做地形，有作品</small></div><span>缺 1 人</span></div>
-        <div class="help-row"><div><b>运营组</b><small>会剪视频优先</small></div><span>缺 1 人</span></div>
-        <a class="rail-row" href="/join/" style="margin-top:10px">全部招新 →</a>
+        <div class="rail-title"><span data-copy="community.hiring.label">正在找人</span> <span>HIRING</span></div>
+        <div data-copy-list="community.hiring.items" data-copy-render="hire-list">
+          <div class="help-row"><div><b>施工组</b><small>会搭架子，能来周末两天</small></div><span>缺 2 人</span></div>
+          <div class="help-row"><div><b>设计组</b><small>能做地形，有作品</small></div><span>缺 1 人</span></div>
+          <div class="help-row"><div><b>运营组</b><small>会剪视频优先</small></div><span>缺 1 人</span></div>
+        </div>
+        <a class="rail-row" href="/join/" style="margin-top:10px" data-copy="community.hiring.link">全部招新 →</a>
       </div>
 
       <div class="rail-card" data-reveal style="--d:180ms">
-        <div class="rail-title">社区里的 AI 伙伴 <span>AI</span></div>
+        <div class="rail-title"><span data-copy="community.ai.label">社区里的 AI 伙伴</span> <span>AI</span></div>
         <div class="ai-card">
           <span class="avatar">白</span>
           <div>
-            <b>露屿</b>
-            <small>回答问题、查历史沿革</small>
+            <b data-copy="community.ai.name">露屿</b>
+            <small data-copy="community.ai.desc">回答问题、查历史沿革</small>
           </div>
         </div>
       </div>
 
       <div class="rail-card" data-reveal style="--d:240ms">
-        <div class="rail-title">今日热议 <span>HOT</span></div>
-        <p class="hot">「灯会办完就拆，值得吗？」<span>11 条评论 · 3 小时前</span></p>
+        <div class="rail-title"><span data-copy="community.hot.label">今日热议</span> <span>HOT</span></div>
+        <p class="hot"><span data-copy="community.hot.text">「灯会办完就拆，值得吗？」</span><span data-copy="community.hot.meta">11 条评论 · 3 小时前</span></p>
       </div>
 
     </aside>
@@ -328,8 +332,8 @@
   <div class="wrap">
     <div class="foot-in">
       <div>
-        <div class="foot-brand">白鹭洲</div>
-        <p class="foot-note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+        <div class="foot-brand" data-copy="site.name">白鹭洲</div>
+        <p class="foot-note" data-copy="footer.note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/about/">关于</a>
@@ -340,8 +344,8 @@
       </nav>
     </div>
     <div class="foot-bottom">
-      <span>© <span id="year">2026</span> 白鹭洲 · bailuzhou.top</span>
-      <span>由 Cloudflare Pages 托管</span>
+      <span>© <span id="year">2026</span> <span data-copy="footer.copyright">白鹭洲 · bailuzhou.top</span></span>
+      <span data-copy="footer.hosting">由 Cloudflare Pages 托管</span>
     </div>
   </div>
 </footer>

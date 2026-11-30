@@ -20,6 +20,170 @@
   const LABEL_KIND = { notice: '公告', retro: '复盘', method: '方法', note: '随笔' };
   const LABEL_WORK = { build: '建筑', land: '景观', event: '活动' };
 
+  /* ---------- 全站文案（settings 表，键值化） ----------
+     页面 HTML 里的文字是兜底；这里取到 settings 后，
+     把带 data-copy="组.字段" 的元素替换成后台的值。
+     数组内容用 data-copy-list + data-copy-render 渲染。 */
+
+  const COPY = {}; // key -> value
+
+  const copyGet = (path) => {
+    let cur = COPY;
+    for (const p of String(path).split('.')) {
+      if (cur == null || typeof cur !== 'object') return undefined;
+      cur = cur[p];
+    }
+    return cur;
+  };
+
+  /* 数组字段的渲染模板，产出的结构和页面里写死的兜底一致 */
+  const LIST_RENDER = {
+    'home-entries': (items) => items.map((e) => `<a class="entry" href="${esc(e.href || '#')}" data-reveal>
+        <span class="n">${esc(e.n || '')}</span>
+        <h2>${esc(e.title || '')}</h2>
+        <p>${esc(e.desc || '')}</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>`).join(''),
+
+    'fact-pairs': (items) => items.map((f) =>
+      `<div><span class="k">${esc(f.k)}</span><b>${esc(f.v)}</b></div>`).join(''),
+
+    'about-meta': (items) => items.map((m) =>
+      `<span>${esc(m.k)} <b>${esc(m.v)}</b></span>`).join(''),
+
+    'tile-list': (items) => items.map((t) =>
+      `<li><span>${esc(t.k)}</span><em>${esc(t.v)}</em></li>`).join(''),
+
+    'badge-list': (items) => items.map((b) =>
+      `<span class="badge"><i></i>${esc(b)}</span>`).join(''),
+
+    /* 富文本块：值来自后台管理员，信任 HTML */
+    'prose-blocks': (blocks) => blocks.map((b) => {
+      if (b.t === 'lead') return `<p class="lead-in">${b.html || ''}</p>`;
+      if (b.t === 'quote') return `<div class="pullquote"><p>${b.html || ''}</p></div>`;
+      return `<p>${b.html || ''}</p>`;
+    }).join(''),
+
+    'roles': (items) => items.map((r) => `<div class="role">
+        <span class="n">${esc(r.no || '')}</span>
+        <h3>${esc(r.title || '')}</h3>
+        <p>${esc(r.desc || '')}</p>
+      </div>`).join(''),
+
+    'dl-facts': (items) => items.map((f) =>
+      `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join(''),
+
+    'join-steps': (items) => items.map((s) => `<div class="path-step" data-reveal>
+        <span class="dot">${esc(s.no || '')}</span>
+        <h3>${esc(s.title || '')}</h3>
+        <p>${esc(s.desc || '')}</p>
+      </div>`).join(''),
+
+    'apply-meta': (items) => items.map((s) => `<span>${esc(s)}</span>`).join(''),
+
+    'faq': (items) => items.map((f) => `<div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">
+          ${esc(f.q || '')}
+          <span class="sign" aria-hidden="true"></span>
+        </button>
+        <div class="faq-a"><p>${esc(f.a || '')}</p></div>
+      </div>`).join(''),
+
+    'recruit-list': (items) => items.map((r) => `<div class="recruit">
+        <h4>${esc(r.title || '')}</h4>
+        <div class="meta"><span>${esc(r.meta || '')}</span><b>${esc(r.people || '')}</b></div>
+      </div>`).join(''),
+
+    'hire-list': (items) => items.map((h) => `<div class="help-row"><div><b>${esc(h.group || '')}</b><small>${esc(h.note || '')}</small></div><span>${esc(h.count || '')}</span></div>`).join(''),
+  };
+
+  const reveal = (root) => {
+    const els = Array.from(root.querySelectorAll('[data-reveal]'));
+    els.forEach((el, i) => el.style.setProperty('--d', i * 45 + 'ms'));
+    requestAnimationFrame(() => els.forEach((el) => el.classList.add('is-in')));
+  };
+
+  function applyCopy() {
+    if (!Object.keys(COPY).length) return false;
+    let touched = false;
+
+    document.querySelectorAll('[data-copy]').forEach((el) => {
+      const v = copyGet(el.dataset.copy);
+      if (typeof v === 'string' && v !== '') {
+        el.innerHTML = v;
+        touched = true;
+      }
+    });
+
+    document.querySelectorAll('[data-copy-progress]').forEach((el) => {
+      const v = Number(copyGet(el.dataset.copyProgress));
+      if (Number.isFinite(v)) el.style.setProperty('--p', Math.min(Math.max(v, 0), 100) + '%');
+    });
+
+    document.querySelectorAll('[data-copy-href]').forEach((el) => {
+      const v = copyGet(el.dataset.copyHref);
+      if (typeof v === 'string' && v !== '') el.setAttribute('href', v);
+    });
+
+    document.querySelectorAll('[data-copy-list]').forEach((el) => {
+      const items = copyGet(el.dataset.copyList);
+      const fn = LIST_RENDER[el.dataset.copyRender || ''];
+      if (!fn || !Array.isArray(items)) return;
+      el.innerHTML = fn(items);
+      if (!items.length) {
+        // 列表被清空时把整张卡片藏起来，别留空壳
+        (el.closest('.rail-card, .section, .grp') || el).hidden = true;
+      } else {
+        reveal(el);
+      }
+      touched = true;
+    });
+
+    return touched;
+  }
+
+  /* ---------- 社区页真实统计 ----------
+     右栏数字全部来自数据库：帖子数、今日/昨日新帖、参与人数、成员数。
+     没取到就保持「—」，不再显示编造的数字。 */
+
+  const setStat = (name, value) => {
+    document.querySelectorAll(`[data-stat="${name}"]`).forEach((el) => {
+      el.textContent = String(value);
+    });
+  };
+
+  async function applyStats(feedRows, articleRows) {
+    if (!document.querySelector('[data-stat]')) return;
+
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const yesterdayStart = dayStart.getTime() - 86400000;
+    const ts = (iso) => (iso ? new Date(iso).getTime() : 0);
+
+    setStat('posts', feedRows.length);
+    setStat('today', feedRows.filter((r) => ts(r.created_at) >= dayStart.getTime()).length);
+    setStat('yesterday', feedRows.filter((r) => {
+      const t = ts(r.created_at);
+      return t >= yesterdayStart && t < dayStart.getTime();
+    }).length);
+
+    if (articleRows) setStat('articles', articleRows.length);
+
+    // 参与过 = 发过帖的人 + 评论过的人（去重）
+    const people = new Set();
+    feedRows.forEach((r) => { if (r.author_id) people.add(r.author_id); });
+    try {
+      const comments = await api('comments', 'select=user_id');
+      comments.forEach((c) => { if (c.user_id) people.add(c.user_id); });
+    } catch (e) { /* 评论读不到就算了 */ }
+    setStat('people', people.size);
+
+    try {
+      const ms = await api('members', 'select=id&status=eq.published');
+      setStat('members', ms.length);
+    } catch (e) { /* 保持 — */ }
+  }
+
   const ago = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
@@ -35,13 +199,6 @@
   };
 
   const day = (v) => (v ? String(v).slice(0, 10).replace(/-/g, '.') : '');
-
-  /* 进场：新插入的元素也要触发 reveal，否则会停在 opacity:0 */
-  const reveal = (root) => {
-    const els = Array.from(root.querySelectorAll('[data-reveal]'));
-    els.forEach((el, i) => el.style.setProperty('--d', i * 45 + 'ms'));
-    requestAnimationFrame(() => els.forEach((el) => el.classList.add('is-in')));
-  };
 
   const ICON = {
     heart:
@@ -214,7 +371,13 @@
     const worksGrid = $('#worksGrid');
     const eventsBox = $('.events');
     const townBox = $('.town');
-    const lead = $('.statement-lead');
+
+    // 1) 全站文案：任何页面都先跑一遍（失败就保持页面里写死的兜底）
+    try {
+      const rows = await api('settings', 'select=key,value');
+      rows.forEach((r) => { COPY[r.key] = r.value; });
+    } catch (e) { /* 后端没配 / 网络挂了：文案保持静态 */ }
+    const copyTouched = applyCopy();
 
     if (feedList) need.push(api('posts', 'select=*&status=eq.published&order=pinned.desc,created_at.desc'));
     if (postList) need.push(api('articles', 'select=*&status=eq.published&order=pinned.desc,published_on.desc'));
@@ -222,9 +385,7 @@
     if (worksGrid) need.push(api('works', 'select=*&status=eq.published&order=sort.asc'));
     if (eventsBox) need.push(api('events', 'select=*&status=eq.published&order=sort.asc'));
     if (townBox) need.push(api('history_items', 'select=*&status=eq.published&order=sort.asc'));
-    if (lead) need.push(api('settings', 'select=key,value&key=eq.home'));
 
-    if (!need.length) return;
     const results = await Promise.allSettled(need);
     let i = 0;
     const take = () => {
@@ -234,9 +395,13 @@
 
     let touched = false;
 
+    let feedRows = null;
+    let articleRows = null;
+
     if (feedList) {
       const rows = take();
       if (rows && rows.length) {
+        feedRows = rows;
         touched = swap(feedList, rows.map(postCard).join('')) || touched;
         reveal(feedList);
       }
@@ -244,6 +409,7 @@
     if (postList) {
       const rows = take();
       if (rows && rows.length) {
+        articleRows = rows;
         touched = swap(postList, rows.map(articleRow).join('')) || touched;
         reveal(postList);
       }
@@ -288,6 +454,7 @@
       if (rows && rows.length) {
         touched = swap(worksGrid, rows.map(workCard).join('')) || touched;
         reveal(worksGrid);
+        setStat('works-count', rows.length);
       }
     }
     if (eventsBox) {
@@ -304,20 +471,12 @@
         reveal(townBox);
       }
     }
-    if (lead) {
-      const rows = take();
-      const home = rows && rows[0] && rows[0].value;
-      if (home) {
-        const kicker = $('.mast-kicker');
-        const body = $('.statement-body');
-        if (kicker && home.kicker) kicker.textContent = home.kicker;
-        if (home.lead) lead.innerHTML = home.lead;
-        if (body && home.body) body.textContent = home.body;
-        touched = true;
-      }
+    // 2) 社区页真实统计（后端没取到文案 = 后端多半没配，保持「—」别写 0）
+    if (document.querySelector('[data-stat]') && Object.keys(COPY).length) {
+      await applyStats(feedRows || [], articleRows || []);
     }
 
-    if (touched) document.dispatchEvent(new CustomEvent('bz:render'));
+    if (copyTouched || touched) document.dispatchEvent(new CustomEvent('bz:render'));
     if (feedList) syncLikes();
     syncMyCard();
   }

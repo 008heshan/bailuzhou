@@ -1,7 +1,7 @@
 /* ============================================================
    白鹭洲 · 后台逻辑
-   一个配置驱动的 CRUD 界面：加板块只需要往 COLLECTIONS 里加一项，
-   不用碰下面的渲染代码。
+   配置驱动的 CRUD：加板块只需要往 COLLECTIONS 里加一项。
+   全站文案在 SETTINGS_SCHEMA 里描述，站点文案板块自动生成编辑器。
    ============================================================ */
 (() => {
   'use strict';
@@ -61,7 +61,7 @@
       label: '社区帖子',
       table: 'posts',
       titleField: 'title',
-      desc: '社区页「动态」里的卡片。存草稿就先别发布。',
+      desc: '社区页「动态」里的卡片。成员投稿进来是待审核，在概览或这里点状态通过。',
       order: { col: 'created_at', asc: false },
       fields: [
         { k: 'title', label: '标题', type: 'text', span: 2, required: true },
@@ -166,12 +166,194 @@
         { k: 'status', label: '状态', type: 'select', options: OPT_STATUS },
       ],
     },
+  ];
+
+  /* ---------- 全站文案的结构描述 ----------
+     站点文案板块按这份 schema 生成中文编辑器，不用碰裸 JSON。
+     字段类型：text 单行 / area 多行 / lines 一行一条的字符串数组 /
+              list 可增删排序的对象数组 / json 高级（整段 JSON） */
+
+  const KV = [{ k: 'k', label: '名目' }, { k: 'v', label: '内容' }];
+
+  const SETTINGS_SCHEMA = [
     {
-      key: 'settings',
-      label: '站点文案',
-      table: 'settings',
-      special: 'settings',
-      desc: '首页和页脚上那几段固定的字。',
+      key: 'site', label: '站点信息',
+      fields: [
+        { k: 'name', label: '站点名', type: 'text' },
+        { k: 'tagline', label: '一句话介绍', type: 'text' },
+        { k: 'org', label: '组织说明', type: 'text' },
+      ],
+    },
+    {
+      key: 'footer', label: '页脚（全站共用）',
+      fields: [
+        { k: 'note', label: '介绍语', type: 'area' },
+        { k: 'copyright', label: '版权行（© 2026 后面那段）', type: 'text' },
+        { k: 'hosting', label: '托管行', type: 'text' },
+      ],
+    },
+    {
+      key: 'home', label: '首页',
+      fields: [
+        { k: 'kicker', label: '首屏小字', type: 'text' },
+        { k: 'scroll_label', label: '首屏「向下」两个字', type: 'text' },
+        { k: 'recruit_label', label: '首屏右下的招募提示', type: 'text' },
+        { k: 'lead', label: '开篇大字（可写 <br> 换行）', type: 'area' },
+        { k: 'body', label: '开篇正文', type: 'area' },
+        { k: 'entries', label: '中间三个入口', type: 'list', item: [
+          { k: 'n', label: '序号' }, { k: 'title', label: '标题' },
+          { k: 'desc', label: '说明', wide: true }, { k: 'href', label: '链接地址' },
+        ] },
+        { k: 'facts', label: '底部一览（隶属 / 分组 / 成立 / 招募）', type: 'list', item: KV },
+      ],
+    },
+    {
+      key: 'about', label: '关于页',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题（可写 <br> 换行）', type: 'area' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'meta', label: '首屏信息行', type: 'list', item: KV },
+        { k: 'overview', label: '一览板块', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题（可写 <br>）', type: 'area' },
+          { k: 'desc', label: '说明', type: 'area' },
+          { k: 'list', label: '能力清单', type: 'list', item: KV },
+          { k: 'badges', label: '徽章（一行一个）', type: 'lines' },
+        ] },
+        { k: 'doing', label: '「正在做」板块', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+          { k: 'link', label: '链接文字', type: 'text' },
+        ] },
+        { k: 'groups', label: '「分组」板块', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+          { k: 'link', label: '链接文字', type: 'text' },
+        ] },
+        { k: 'relation', label: '「关系」板块', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+        ] },
+        { k: 'rule', label: '「准则」板块', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+        ] },
+        { k: 'chapters', label: '四个章节（高级：整段 JSON）', type: 'json' },
+      ],
+    },
+    {
+      key: 'join', label: '加入页',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'steps', label: '四步流程', type: 'list', item: [
+          { k: 'no', label: '序号' }, { k: 'title', label: '标题' },
+          { k: 'desc', label: '说明', wide: true },
+        ] },
+        { k: 'apply', label: '报名卡', type: 'group', fields: [
+          { k: 'label', label: '眉题', type: 'text' },
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+          { k: 'btn', label: '按钮文字', type: 'text' },
+          { k: 'href', label: '按钮链接', type: 'text' },
+          { k: 'meta', label: '备注（一行一条）', type: 'lines' },
+        ] },
+        { k: 'faq_title', label: 'FAQ 标题', type: 'text' },
+        { k: 'faq', label: '常见问题', type: 'list', item: [
+          { k: 'q', label: '问题', wide: true }, { k: 'a', label: '答案', wide: true, area: true },
+        ] },
+      ],
+    },
+    {
+      key: 'community', label: '社区页',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'mine_note', label: '左栏「我的社区」提示', type: 'area' },
+        { k: 'feed_hint', label: '左栏动态占位', type: 'text' },
+        { k: 'daily', label: '今日小事', type: 'group', fields: [
+          { k: 'label', label: '卡片标题', type: 'text' },
+          { k: 'name', label: '这件事', type: 'area' },
+          { k: 'left', label: '左下角（进度文字）', type: 'text' },
+          { k: 'right', label: '右下角（剩余时间）', type: 'text' },
+          { k: 'progress', label: '进度（0–100 的数字）', type: 'text' },
+        ] },
+        { k: 'recruiting', label: '正在征集', type: 'group', fields: [
+          { k: 'label', label: '卡片标题', type: 'text' },
+          { k: 'items', label: '征集条目', type: 'list', item: [
+            { k: 'title', label: '标题', wide: true },
+            { k: 'meta', label: '截止 / 时间' }, { k: 'people', label: '参与情况' },
+          ] },
+        ] },
+        { k: 'hiring', label: '正在找人', type: 'group', fields: [
+          { k: 'label', label: '卡片标题', type: 'text' },
+          { k: 'items', label: '岗位条目', type: 'list', item: [
+            { k: 'group', label: '组名' }, { k: 'note', label: '要求' }, { k: 'count', label: '缺几人' },
+          ] },
+          { k: 'link', label: '底部链接文字', type: 'text' },
+        ] },
+        { k: 'ai', label: 'AI 伙伴卡片', type: 'group', fields: [
+          { k: 'label', label: '卡片标题', type: 'text' },
+          { k: 'name', label: '名字', type: 'text' },
+          { k: 'desc', label: '一句话介绍', type: 'text' },
+        ] },
+        { k: 'hot', label: '今日热议', type: 'group', fields: [
+          { k: 'label', label: '卡片标题', type: 'text' },
+          { k: 'text', label: '话题', type: 'text' },
+          { k: 'meta', label: '备注', type: 'text' },
+        ] },
+        { k: 'contrib', label: '投稿引导', type: 'group', fields: [
+          { k: 'title', label: '标题', type: 'text' },
+          { k: 'desc', label: '说明', type: 'area' },
+          { k: 'link', label: '链接文字', type: 'text' },
+        ] },
+      ],
+    },
+    {
+      key: 'history', label: '历史页首屏',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+      ],
+    },
+    {
+      key: 'works', label: '成果页首屏',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'note', label: '工具条备注（条目数后面那句）', type: 'text' },
+      ],
+    },
+    {
+      key: 'events', label: '活动页首屏',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+      ],
+    },
+    {
+      key: 'members', label: '成员页首屏',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'notes', label: '各分组说明', type: 'group', fields: [
+          { k: 'core', label: '管理层', type: 'area' },
+          { k: 'team', label: '成员', type: 'area' },
+          { k: 'thanks', label: '特别鸣谢', type: 'area' },
+          { k: 'alumni', label: '老朋友', type: 'area' },
+        ] },
+      ],
     },
   ];
 
@@ -188,9 +370,10 @@
 
   /* ---------- 状态 ---------- */
 
-  let currentKey = 'posts';
+  let currentKey = 'overview';
   let editingId = null;
   let cache = {};
+  const COUNTS = {}; // key -> { total, pending }
 
   const statusbar = (() => {
     const el = document.createElement('div');
@@ -265,16 +448,20 @@
     }
     panel('app');
     if (!$$('#sideNav button').length) renderNav();
-    loadCounts();
+    await loadCounts();
     open(currentKey);
   }
 
   /* ---------- 侧栏 ---------- */
 
   function renderNav() {
-    $('#sideNav').innerHTML = COLLECTIONS.map((c) =>
-      `<button type="button" data-key="${c.key}">${esc(c.label)}<em data-count="${c.key}"></em></button>`
-    ).join('');
+    const btns = [
+      `<button type="button" data-key="overview">概览</button>`,
+      ...COLLECTIONS.map((c) =>
+        `<button type="button" data-key="${c.key}">${esc(c.label)}<em data-count="${c.key}"></em></button>`),
+      `<button type="button" data-key="settings">站点文案</button>`,
+    ];
+    $('#sideNav').innerHTML = btns.join('');
     $$('#sideNav button').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.key === currentKey) return;
@@ -289,17 +476,36 @@
 
   const collOf = (key) => COLLECTIONS.find((c) => c.key === key);
 
-  /* 侧栏数量：进来就全部拉一遍，不用点开才显示 */
+  /* 各板块总数 + 待审核数，侧栏和概览都用 */
   async function loadCounts() {
     await Promise.all(
-      COLLECTIONS.filter((c) => !c.special).map(async (c) => {
-        const { count } = await sb
-          .from(c.table)
-          .select('*', { count: 'exact', head: true });
-        const el = document.querySelector(`[data-count="${c.key}"]`);
-        if (el) el.textContent = count == null ? '' : String(count);
+      COLLECTIONS.map(async (c) => {
+        const [total, pend] = await Promise.all([
+          sb.from(c.table).select('*', { count: 'exact', head: true }),
+          sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        ]);
+        COUNTS[c.key] = {
+          total: total.count == null ? 0 : total.count,
+          pending: pend.count == null ? 0 : pend.count,
+        };
       })
     );
+    paintCounts();
+  }
+
+  function paintCounts() {
+    COLLECTIONS.forEach((c) => {
+      const el = document.querySelector(`[data-count="${c.key}"]`);
+      if (!el) return;
+      const { total, pending } = COUNTS[c.key] || { total: 0, pending: 0 };
+      if (pending > 0) {
+        el.textContent = `${pending} 待审`;
+        el.classList.add('warn');
+      } else {
+        el.textContent = total ? String(total) : '';
+        el.classList.remove('warn');
+      }
+    });
   }
 
   /* ---------- 打开板块 ---------- */
@@ -308,18 +514,110 @@
     currentKey = key;
     editingId = null;
     markNav(key);
+
+    if (key === 'overview') {
+      $('#viewTitle').textContent = '概览';
+      $('#viewSub').textContent = '待审的稿子、各板块的内容量，都在这一屏。';
+      $('#newBtn').hidden = true;
+      await renderOverview();
+      return;
+    }
+
     const c = collOf(key);
-    $('#viewTitle').textContent = c.label;
-    $('#viewSub').textContent = c.desc || '';
-    $('#newBtn').hidden = c.special === 'settings';
-    if (c.special === 'settings') {
+    $('#viewTitle').textContent = key === 'settings' ? '站点文案' : c.label;
+    $('#viewSub').textContent = key === 'settings'
+      ? '全站页面上那些字都在这里改。存了之后刷新前台就能看到。'
+      : (c.desc || '');
+    $('#newBtn').hidden = key === 'settings';
+    if (key === 'settings') {
       renderSettings();
     } else {
       await renderList(c);
     }
   }
 
+  /* ---------- 概览 ---------- */
+
+  async function renderOverview() {
+    $('#view').innerHTML = '<p class="muted">读取中…</p>';
+    await loadCounts();
+
+    const cards = COLLECTIONS.map((c) => {
+      const { total, pending } = COUNTS[c.key];
+      return `<button class="dash-card" type="button" data-open="${c.key}">
+        <span class="dc-num">${total}</span>
+        <span class="dc-label">${esc(c.label)}</span>
+        ${pending > 0 ? `<span class="dc-pend">${pending} 待审</span>` : ''}
+      </button>`;
+    }).join('');
+
+    // 待审核队列：社区帖子 + 文章
+    const [pp, ap] = await Promise.all([
+      sb.from('posts').select('id,title,author_name,created_at').eq('status', 'pending').order('created_at', { ascending: true }),
+      sb.from('articles').select('id,title,author_name,created_at').eq('status', 'pending').order('created_at', { ascending: true }),
+    ]);
+    const queue = [
+      ...(pp.data || []).map((r) => ({ ...r, table: 'posts', label: '社区帖子' })),
+      ...(ap.data || []).map((r) => ({ ...r, table: 'articles', label: '文章' })),
+    ];
+
+    const queueHtml = queue.length
+      ? queue.map((r) => `<div class="review-row" data-id="${r.id}">
+          <div class="t">
+            <b>${esc(r.title || '（未命名）')}</b>
+            <small>${esc(r.label)}${r.author_name ? ' · ' + esc(r.author_name) : ''}${r.created_at ? ' · ' + r.created_at.slice(0, 10) : ''}</small>
+          </div>
+          <div class="ops">
+            <button class="ok" data-review="${r.table}|${r.id}|published" type="button">通过</button>
+            <button data-review="${r.table}|${r.id}|draft" type="button">退稿</button>
+            <button data-review-edit="${r.table}|${r.id}" type="button">看看</button>
+          </div>
+        </div>`).join('')
+      : `<div class="review-empty">没有要审的稿子，天下太平。</div>`;
+
+    $('#view').innerHTML = `
+      <div class="dash">
+        <div class="dash-cards">${cards}</div>
+        <section class="dash-box">
+          <div class="dash-head"><h2>待审核</h2><span class="dash-sub">成员投稿都在这里排队，通过后前台立即可见</span></div>
+          <div class="review-list">${queueHtml}</div>
+        </section>
+        <section class="dash-box">
+          <div class="dash-head"><h2>页面上的字</h2><span class="dash-sub">首页、关于、社区页这些文案在「站点文案」里改</span></div>
+          <button class="dash-cta" type="button" data-open="settings">去改站点文案 →</button>
+        </section>
+      </div>`;
+
+    $$('[data-open]', $('#view')).forEach((b) =>
+      b.addEventListener('click', () => open(b.dataset.open)));
+
+    $$('[data-review]', $('#view')).forEach((b) =>
+      b.addEventListener('click', async () => {
+        const [table, id, next] = b.dataset.review.split('|');
+        const { error } = await sb.from(table).update({ status: next }).eq('id', id);
+        if (error) return statusbar('没改成：' + error.message);
+        statusbar(next === 'published' ? '已通过，前台可见' : '已退回草稿');
+        renderOverview();
+      }));
+
+    $$('[data-review-edit]', $('#view')).forEach((b) =>
+      b.addEventListener('click', () => {
+        const [table, id] = b.dataset.reviewEdit.split('|');
+        const c = collOf(table);
+        const row = cache[table] && cache[table].find((r) => r.id === id);
+        if (c && row) { currentKey = table; renderForm(c, row); }
+        else open(table);
+      }));
+  }
+
   /* ---------- 列表 ---------- */
+
+  const STATUS_LABEL = {
+    published: ['已发布', 'on'],
+    pending: ['待审核', 'pend'],
+    draft: ['草稿', ''],
+  };
+  const NEXT_STATUS = { pending: 'published', published: 'draft', draft: 'pending' };
 
   async function renderList(c) {
     $('#view').innerHTML = '<p class="muted">读取中…</p>';
@@ -332,7 +630,9 @@
     }
     cache[c.table] = data;
     const badge = $(`[data-count="${c.key}"]`);
-    if (badge) badge.textContent = data.length ? String(data.length) : '';
+    if (badge && !badge.classList.contains('warn')) {
+      badge.textContent = data.length ? String(data.length) : '';
+    }
 
     if (!data.length) {
       $('#view').innerHTML = `<div class="empty">还没有内容。点右上角「＋ 新建」写第一条。</div>`;
@@ -343,10 +643,11 @@
       const title = row[c.titleField] || '（未命名）';
       const sub = row.excerpt || row.description || row.note || row.body || '';
       const when = row.updated_at ? row.updated_at.slice(0, 10) : '';
-      const live = row.status === 'published';
+      const [label, cls] = STATUS_LABEL[row.status] || STATUS_LABEL.draft;
       return `<div class="row" data-id="${row.id}">
         <div class="t"><b>${esc(title)}</b><small>${esc(String(sub).slice(0, 70))}</small></div>
-        <button class="pill ${live ? 'on' : ''}" data-toggle="${row.id}" type="button">${live ? '已发布' : '草稿'}</button>
+        <button class="pill ${cls}" data-toggle="${row.id}" type="button"
+          title="点击切换：待审核 → 已发布 → 草稿">${label}</button>
         <span class="when">${esc(when)}</span>
         <div class="ops">
           <button data-edit="${row.id}" type="button">编辑</button>
@@ -376,10 +677,10 @@
     $$('[data-toggle]', $('#view')).forEach((b) => b.addEventListener('click', async () => {
       const row = data.find((r) => r.id === b.dataset.toggle);
       if (!row) return;
-      const next = row.status === 'published' ? 'draft' : 'published';
+      const next = NEXT_STATUS[row.status] || 'published';
       const { error } = await sb.from(c.table).update({ status: next }).eq('id', row.id);
       if (error) return statusbar('改不动：' + error.message);
-      statusbar(next === 'published' ? '已发布' : '已存为草稿');
+      statusbar(next === 'published' ? '已发布，前台可见' : next === 'pending' ? '已转待审核' : '已存为草稿');
       loadCounts();
       renderList(c);
     }));
@@ -430,10 +731,10 @@
           + (fig[1] ? '<figcaption>' + esc(fig[1]) + '</figcaption>' : '') + '</figure>');
         return;
       }
-      const q = /^>\s?(.*)$/.exec(line);
-      if (q) {
+      const qt = /^>\s?(.*)$/.exec(line);
+      if (qt) {
         flushPara(); closeList();
-        out.push('<blockquote>' + mdInline(q[1]) + '</blockquote>');
+        out.push('<blockquote>' + mdInline(qt[1]) + '</blockquote>');
         return;
       }
       const li = /^[-*]\s+(.*)$/.exec(line);
@@ -475,7 +776,7 @@
     ta.addEventListener('input', update);
     update();
 
-    const say = (text) => {
+    const sayUp = (text) => {
       if (!upTag) return;
       upTag.textContent = text || '';
       upTag.style.display = text ? 'inline-flex' : 'none';
@@ -495,19 +796,19 @@
       if (!list.length) return;
       let done = 0;
       for (let i = 0; i < list.length; i++) {
-        say(list.length > 1 ? `上传中 ${i + 1}/${list.length}…` : '上传中…');
+        sayUp(list.length > 1 ? `上传中 ${i + 1}/${list.length}…` : '上传中…');
         try {
           const { url, name } = await uploadImage(list[i]);
           const alt = name.replace(/\.[^.]+$/, '');
           insert(`\n\n![${alt}](${url})\n\n`);
           done++;
         } catch (err) {
-          say('');
+          sayUp('');
           statusbar(uploadHint(err));
           return;
         }
       }
-      say('');
+      sayUp('');
       if (done) statusbar(done > 1 ? `传好 ${done} 张` : '图片已插入');
     };
 
@@ -527,7 +828,6 @@
         } else if (cmd === 'quote') insertText = '> ' + (sel || '引用一句话');
         else if (cmd === 'link') insertText = '[' + (sel || '文字') + '](https://)';
         else if (cmd === 'image') {
-          // 有文件框就真的传，没有才退回手动填地址
           if (fileInput) {
             fileInput.value = '';
             fileInput.click();
@@ -740,9 +1040,9 @@
           other.classList.remove('is-open');
           other.querySelector('.sel-menu').hidden = true;
         });
-        const open = menu.hidden;
-        menu.hidden = !open;
-        sel.classList.toggle('is-open', open);
+        const isOpen = menu.hidden;
+        menu.hidden = !isOpen;
+        sel.classList.toggle('is-open', isOpen);
       });
 
       sel.querySelectorAll('.sel-opt').forEach((opt) => {
@@ -787,7 +1087,7 @@
         <div class="form-grid">${fields}</div>
         <div class="form-actions">
           <button class="btn-primary" type="submit">${isNew ? '创建' : '保存'}</button>
-          <button class="btn-ghost" type="button" id="cancelBtn">取消</button>
+          <button class="btn-ghost" type="button" id="cancelBtn">返回列表</button>
           <span class="spacer"></span>
           ${isNew ? '' : '<button class="danger" type="button" id="delBtn">删除这一条</button>'}
         </div>
@@ -866,72 +1166,263 @@
     });
   }
 
-  /* ---------- 站点文案 ---------- */
+  /* ---------- 站点文案：按 schema 生成结构化编辑器 ---------- */
 
-  async function renderSettings() {
-    $('#view').innerHTML = '<p class="muted">读取中…</p>';
-    const { data, error } = await sb.from('settings').select('*').order('key');
-    if (error) {
-      $('#view').innerHTML = `<div class="empty">读取出错：${esc(error.message)}</div>`;
-      return;
+  const copyInput = (f, path, value) => {
+    const v = value == null ? '' : value;
+    if (f.type === 'area') {
+      return `<textarea name="${path}" rows="${f.rows || 3}">${esc(v)}</textarea>`;
     }
+    if (f.type === 'lines') {
+      const lines = Array.isArray(value) ? value.join('\n') : '';
+      return `<textarea name="${path}" rows="4" data-lines placeholder="一行一条">${esc(lines)}</textarea>`;
+    }
+    if (f.type === 'json') {
+      const pretty = JSON.stringify(value == null ? {} : value, null, 2);
+      return `<textarea name="${path}" rows="14" data-json class="mono">${esc(pretty)}</textarea>`;
+    }
+    return `<input type="text" name="${path}" value="${esc(v)}">`;
+  };
 
-    const block = (row) => {
-      const entries = Object.entries(row.value || {}).map(([k, v]) =>
-        `<label class="field span2">
-          <span>${esc(k)}${row.note ? ` · ${esc(row.note)}` : ''}</span>
-          <textarea name="${row.key}__${k}" rows="3">${esc(typeof v === 'string' ? v : JSON.stringify(v))}</textarea>
-        </label>`
-      ).join('');
-      return `<section style="margin-bottom:28px">
-        <h2 style="font-family:var(--serif);font-size:16px;font-weight:500;margin-bottom:12px">${esc(row.key)}</h2>
-        <div class="form-grid">${entries}</div>
-      </section>`;
-    };
-
-    $('#view').innerHTML = `
-      <form class="form" id="settingsForm">
-        ${data.map(block).join('')}
-        <div class="form-actions">
-          <button class="btn-primary" type="submit">保存文案</button>
+  const copyField = (f, path, value) => {
+    if (f.type === 'list') {
+      const items = Array.isArray(value) ? value : [];
+      return `<div class="field span2">
+        <span>${esc(f.label)}<em class="f-hint">${items.length} 项</em></span>
+        <div class="array" data-array="${path}" data-schema-item="${esc(JSON.stringify(f.item))}">
+          <div class="array-items">${items.map((item, i) => arrayItemHtml(f, path, item, i)).join('')}</div>
+          <button class="array-add" type="button" data-array-add>＋ 添加一项</button>
         </div>
-        <p class="help">字段名是数据库里的键，内容改了前台就跟着变。带换行的地方可以直接换行。</p>
-      </form>`;
+      </div>`;
+    }
+    return `<label class="field span2${f.wide ? ' is-wide' : ''}">
+      <span>${esc(f.label)}</span>
+      ${copyInput(f, path, value)}
+    </label>`;
+  };
 
-    $('#settingsForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const form = e.currentTarget;
-      const grouped = {};
-      data.forEach((row) => {
-        const next = {};
-        Object.keys(row.value || {}).forEach((k) => {
-          const input = form.elements[`${row.key}__${k}`];
-          if (input) next[k] = input.value;
-        });
-        grouped[row.key] = next;
+  const arrayItemHtml = (f, path, item, i) => `
+    <div class="array-item" data-item>
+      <div class="array-item-head">
+        <span class="array-no">${i + 1}</span>
+        <span class="array-ops">
+          <button type="button" data-item-up title="上移">↑</button>
+          <button type="button" data-item-down title="下移">↓</button>
+          <button type="button" data-item-del title="删除">删除</button>
+        </span>
+      </div>
+      <div class="array-grid">
+        ${f.item.map((sf) => `
+          <label class="sfield${sf.wide ? ' is-wide' : ''}">
+            <span>${esc(sf.label)}</span>
+            ${sf.area
+              ? `<textarea data-k="${sf.k}" rows="2">${esc(item[sf.k] == null ? '' : item[sf.k])}</textarea>`
+              : `<input type="text" data-k="${sf.k}" value="${esc(item[sf.k] == null ? '' : item[sf.k])}">`}
+          </label>`).join('')}
+      </div>
+    </div>`;
+
+  function bindArrayEditors(root) {
+    $$('[data-array]', root).forEach((box) => {
+      if (box.dataset.bound) return;
+      box.dataset.bound = '1';
+
+      box.addEventListener('click', async (e) => {
+        const add = e.target.closest('[data-array-add]');
+        const del = e.target.closest('[data-item-del]');
+        const up = e.target.closest('[data-item-up]');
+        const down = e.target.closest('[data-item-down]');
+        const items = box.querySelector('.array-items');
+
+        if (add) {
+          const schema = JSON.parse(box.dataset.schemaItem || '[]');
+          const holder = document.createElement('div');
+          holder.innerHTML = arrayItemHtml({ item: schema }, '', {}, 0);
+          items.appendChild(holder.firstElementChild);
+          paintNos(items);
+          return;
+        }
+        if (del) {
+          if (!confirm('删除这一项？保存后才生效。')) return;
+          del.closest('[data-item]').remove();
+          paintNos(items);
+          return;
+        }
+        if (up) {
+          const it = up.closest('[data-item]');
+          if (it.previousElementSibling) items.insertBefore(it, it.previousElementSibling);
+          paintNos(items);
+          return;
+        }
+        if (down) {
+          const it = down.closest('[data-item]');
+          if (it.nextElementSibling) items.insertBefore(it.nextElementSibling, it);
+          paintNos(items);
+          return;
+        }
       });
+    });
+  }
 
-      const btn = form.querySelector('button[type="submit"]');
-      btn.disabled = true;
-      btn.textContent = '保存中…';
+  const paintNos = (items) => {
+    Array.from(items.querySelectorAll('[data-item]')).forEach((el, i) => {
+      el.querySelector('.array-no').textContent = String(i + 1);
+    });
+  };
 
-      let failed = null;
-      for (const [key, value] of Object.entries(grouped)) {
-        const { error } = await sb.from('settings').update({ value }).eq('key', key);
-        if (error) { failed = error; break; }
+  function renderSettings() {
+    $('#view').innerHTML = '<p class="muted">读取中…</p>';
+    sb.from('settings').select('*').order('key').then(({ data, error }) => {
+      if (error) {
+        $('#view').innerHTML = `<div class="empty">读取出错：${esc(error.message)}</div>`;
+        return;
       }
 
-      btn.disabled = false;
-      btn.textContent = '保存文案';
-      statusbar(failed ? '保存失败：' + failed.message : '文案已更新');
+      const byKey = {};
+      data.forEach((row) => { byKey[row.key] = row.value || {}; });
+
+      const sections = SETTINGS_SCHEMA.map((g) => {
+        const val = byKey[g.key];
+        if (val === undefined) {
+          return `<section class="copy-group">
+            <h2>${esc(g.label)}</h2>
+            <p class="help">数据库里还没有「${esc(g.key)}」这一组。去 Supabase 跑一遍 supabase/copy.sql 就会出现。</p>
+          </section>`;
+        }
+        const body = g.fields.map((f) => copyField(f, g.key + '.' + f.k, val[f.k])).join('');
+        return `<section class="copy-group" data-group="${esc(g.key)}">
+          <h2>${esc(g.label)}<em>${esc(g.key)}</em></h2>
+          <div class="copy-grid">${body}</div>
+        </section>`;
+      }).join('');
+
+      const orphan = data
+        .filter((row) => !SETTINGS_SCHEMA.some((g) => g.key === row.key))
+        .map((row) => `<section class="copy-group">
+            <h2>${esc(row.key)}<em>未收录</em></h2>
+            <p class="help">这一组文案还没有中文编辑器，可以去数据库直接改，或告诉我们补上。</p>
+          </section>`)
+        .join('');
+
+      $('#view').innerHTML = `
+        <form class="form" id="settingsForm">
+          ${sections}${orphan}
+          <div class="form-actions sticky">
+            <button class="btn-primary" type="submit">保存全部文案</button>
+            <span class="help" style="margin:0 0 0 12px">存完刷新前台页面就能看到。</span>
+          </div>
+        </form>`;
+
+      bindArrayEditors($('#view'));
+
+      $('#settingsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.textContent = '保存中…';
+
+        let failed = null;
+        for (const g of SETTINGS_SCHEMA) {
+          if (byKey[g.key] === undefined) continue;
+          let value;
+          try {
+            value = collectGroup(form, g, byKey[g.key]);
+          } catch (err) {
+            failed = err;
+            break;
+          }
+          const { error } = await sb.from('settings').update({ value }).eq('key', g.key);
+          if (error) { failed = error; break; }
+        }
+
+        btn.disabled = false;
+        btn.textContent = '保存全部文案';
+        statusbar(failed
+          ? '保存失败：' + (failed.message || '有的字段没填对')
+          : '文案已更新，刷新前台看看');
+      });
+    }).catch((err) => {
+      $('#view').innerHTML = `<div class="empty">连不上数据库：${esc(err.message)}</div>`;
     });
+  }
+
+  /* 从 DOM 把一组文案收回来 */
+  function collectGroup(form, g, original) {
+    const out = {};
+
+    g.fields.forEach((f) => {
+      const path = g.key + '.' + f.k;
+      if (f.type === 'json') {
+        const ta = form.querySelector(`[name="${path}"]`);
+        try {
+          out[f.k] = JSON.parse(ta.value);
+        } catch (err) {
+          throw new Error(`「${g.label} · ${f.label}」不是合法的 JSON：` + err.message);
+        }
+        return;
+      }
+      if (f.type === 'lines') {
+        const ta = form.querySelector(`[name="${path}"]`);
+        out[f.k] = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        return;
+      }
+      if (f.type === 'list') {
+        const box = form.querySelector(`[data-array="${path}"]`);
+        out[f.k] = Array.from(box.querySelectorAll('[data-item]')).map((el) => {
+          const item = {};
+          f.item.forEach((sf) => {
+            const input = el.querySelector(`[data-k="${sf.k}"]`);
+            item[sf.k] = input ? input.value.trim() : '';
+          });
+          return item;
+        });
+        return;
+      }
+      if (f.type === 'group') {
+        out[f.k] = collectGroupFields(form, g.key, f.k, f.fields, original[f.k] || {});
+        return;
+      }
+      const input = form.querySelector(`[name="${path}"]`);
+      out[f.k] = input ? input.value : '';
+    });
+
+    return out;
+  }
+
+  function collectGroupFields(form, gkey, gfield, fields, original) {
+    const out = {};
+    fields.forEach((f) => {
+      const path = `${gkey}.${gfield}.${f.k}`;
+      if (f.type === 'list') {
+        const box = form.querySelector(`[data-array="${path}"]`);
+        out[f.k] = Array.from(box.querySelectorAll('[data-item]')).map((el) => {
+          const item = {};
+          f.item.forEach((sf) => {
+            const input = el.querySelector(`[data-k="${sf.k}"]`);
+            item[sf.k] = input ? input.value.trim() : '';
+          });
+          return item;
+        });
+        return;
+      }
+      if (f.type === 'lines') {
+        const ta = form.querySelector(`[name="${path}"]`);
+        out[f.k] = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        return;
+      }
+      const input = form.querySelector(`[name="${path}"]`);
+      out[f.k] = input ? input.value : '';
+    });
+    return out;
   }
 
   /* ---------- 新建按钮 ---------- */
 
   $('#newBtn').addEventListener('click', () => {
+    if (currentKey === 'settings' || currentKey === 'overview') return;
     const c = collOf(currentKey);
-    if (!c || c.special) return;
+    if (!c) return;
     renderForm(c, null);
   });
 

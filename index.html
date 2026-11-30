@@ -51,21 +51,21 @@
 <main>
 
   <section class="masthead">
-    <div class="mast-kicker" data-reveal>服务器旗下 · 建筑与景观组织</div>
+    <div class="mast-kicker" data-reveal data-copy="home.kicker">服务器旗下 · 建筑与景观组织</div>
     <div class="mast-title-wrap"><h1 class="mast-title">白鹭洲</h1></div>
     <div class="mast-rule" data-reveal style="--d:160ms"><span></span></div>
     <span class="mast-ghost" aria-hidden="true">BAILUZHOU</span>
 
     <div class="wrap mast-bottom">
-      <span class="mast-scroll">向下</span>
-      <span>长期开放招募</span>
+      <span class="mast-scroll" data-copy="home.scroll_label">向下</span>
+      <span data-copy="home.recruit_label">长期开放招募</span>
     </div>
   </section>
 
   <section class="statement">
     <div class="wrap">
-      <p class="statement-lead" data-reveal>在方块之间，<br>把想法盖成风景。</p>
-      <p class="statement-body" data-reveal style="--d:100ms">
+      <p class="statement-lead" data-reveal data-copy="home.lead">在方块之间，<br>把想法盖成风景。</p>
+      <p class="statement-body" data-reveal style="--d:100ms" data-copy="home.body">
         白鹭洲不是管理组，也不是服务器的官方部门。我们做建筑、景观与活动场景 —— 更像是被默认信任的一小撮人：
         服务器给一块地、一些权限，我们回给它能拿得出手的作品。
       </p>
@@ -73,7 +73,7 @@
   </section>
 
   <section class="entries">
-    <div class="wrap">
+    <div class="wrap" data-copy-list="home.entries" data-copy-render="home-entries">
 
       <a class="entry" href="/about/" data-reveal>
         <span class="n">01</span>
@@ -100,7 +100,7 @@
   </section>
 
   <div class="wrap">
-    <div class="facts-strip" data-reveal>
+    <div class="facts-strip" data-reveal data-copy-list="home.facts" data-copy-render="fact-pairs">
       <div><span class="k">隶属</span><b>服务器旗下</b></div>
       <div><span class="k">分组</span><b>设计 · 施工 · 运营</b></div>
       <div><span class="k">成立</span><b>20XX</b></div>
@@ -114,8 +114,8 @@
   <div class="wrap">
     <div class="foot-in">
       <div>
-        <div class="foot-brand">白鹭洲</div>
-        <p class="foot-note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+        <div class="foot-brand" data-copy="site.name">白鹭洲</div>
+        <p class="foot-note" data-copy="footer.note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/about/">关于</a>
@@ -127,8 +127,8 @@
       </nav>
     </div>
     <div class="foot-bottom">
-      <span>© <span id="year">2026</span> 白鹭洲 · bailuzhou.top</span>
-      <span>由 Cloudflare Pages 托管</span>
+      <span>© <span id="year">2026</span> <span data-copy="footer.copyright">白鹭洲 · bailuzhou.top</span></span>
+      <span data-copy="footer.hosting">由 Cloudflare Pages 托管</span>
     </div>
   </div>
 </footer>
