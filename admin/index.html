@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>内容后台 · 白鹭洲</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/admin/admin.css?v=20261201n">
+</head>
+<body>
+
+<div id="boot" class="boot">正在检查登录状态…</div>
+
+<section id="setup" class="centered" hidden>
+  <div class="card narrow">
+    <div class="card-brand">白鹭洲 <span>后台</span></div>
+    <h1>还没连上数据库</h1>
+    <p class="muted">打开 <code>/assets/backend-config.js</code>，把 Supabase 项目的地址和 anon key 填进去，保存后刷新这一页。</p>
+    <pre class="code">window.BAILUZHOU_BACKEND = {
+  url: "https://xxxx.supabase.co",
+  anonKey: "eyJhbGciOi..."
+};</pre>
+    <p class="muted small">这两个值在 Supabase 项目里点 <b>Settings → API</b> 就能看到。anon key 是公开密钥，放在前端是安全的。</p>
+  </div>
+</section>
+
+<section id="login" class="centered" hidden>
+  <form id="loginForm" class="card narrow">
+    <div class="card-brand">白鹭洲 <span>后台</span></div>
+    <h1>登录</h1>
+    <label class="field">
+      <span>邮箱</span>
+      <input id="email" type="email" autocomplete="username" required placeholder="you@example.com">
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input id="pwd" type="password" autocomplete="current-password" required placeholder="••••••••">
+    </label>
+    <p id="loginMsg" class="msg" hidden></p>
+    <button id="loginBtn" class="btn-primary wide" type="submit">进入后台</button>
+    <p class="hint">账号在 Supabase 的 Authentication → Users 里创建，不由网站注册。</p>
+  </form>
+</section>
+
+<section id="denied" class="centered" hidden>
+  <div class="card narrow">
+    <div class="card-brand">白鹭洲 <span>后台</span></div>
+    <h1>这个账号没有后台权限</h1>
+    <p class="muted">你已经登录了，但不在管理员名单里。把下面这行交给维护的人，让他加进 <code>admins</code> 表：</p>
+    <pre id="uidBox" class="code"></pre>
+    <button id="logoutDenied" class="btn-ghost wide" type="button">换个账号</button>
+  </div>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="side-brand">白鹭洲<small>内容后台</small></div>
+    <nav id="sideNav" class="side-nav"></nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">打开网站 ↗</a>
+      <button id="logout" class="link" type="button">退出</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">—</h1>
+        <p id="viewSub" class="sub"></p>
+      </div>
+      <button id="newBtn" class="btn-primary" type="button">＋ 新建</button>
+    </header>
+    <div id="view" class="view"></div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/assets/backend-config.js"></script>
+<script src="/assets/upload.js?v=20261201n"></script>
+<script src="/admin/admin.js?v=20261201n"></script>
+</body>
+</html>

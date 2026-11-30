@@ -3,172 +3,138 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>bailuzhou</title>
-<meta name="description" content="bailuzhou.top — 一个安静的角落。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230d1117'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23e6b450' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>
-  :root{
-    --bg:#0b0d10;
-    --panel:#11151a;
-    --line:rgba(255,255,255,.08);
-    --text:#e8eaed;
-    --muted:#8b939e;
-    --accent:#e6b450;
-    --radius:16px;
-  }
-  @media (prefers-color-scheme: light){
-    :root{
-      --bg:#f7f6f3;
-      --panel:#ffffff;
-      --line:rgba(0,0,0,.08);
-      --text:#16181c;
-      --muted:#6b7280;
-      --accent:#a8712a;
-    }
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{
-    background:var(--bg);
-    color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    line-height:1.7;
-    -webkit-font-smoothing:antialiased;
-    min-height:100vh;
-    display:flex;
-    flex-direction:column;
-  }
-  body::before{
-    content:"";
-    position:fixed;
-    inset:0;
-    background:
-      radial-gradient(600px 320px at 12% -8%, rgba(230,180,80,.10), transparent 70%),
-      radial-gradient(560px 300px at 88% 4%, rgba(110,160,255,.07), transparent 70%);
-    pointer-events:none;
-    z-index:0;
-  }
-  .wrap{width:min(920px,calc(100% - 48px));margin:0 auto;position:relative;z-index:1}
-
-  header{padding:34px 0}
-  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em;text-decoration:none;color:var(--text)}
-  .brand svg{display:block}
-  .nav-links{display:flex;gap:22px;font-size:14px}
-  .nav-links a{color:var(--muted);text-decoration:none;transition:color .18s}
-  .nav-links a:hover{color:var(--accent)}
-
-  main{flex:1;display:flex;align-items:center;padding:56px 0 72px}
-  .hero{max-width:720px}
-  .eyebrow{
-    display:inline-flex;align-items:center;gap:8px;
-    font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--muted);border:1px solid var(--line);
-    background:var(--panel);padding:7px 13px;border-radius:999px;margin-bottom:28px;
-  }
-  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
-  h1{
-    font-size:clamp(38px,7vw,68px);
-    line-height:1.08;
-    letter-spacing:-.03em;
-    font-weight:650;
-    margin-bottom:22px;
-  }
-  h1 em{font-style:normal;color:var(--accent)}
-  .lede{font-size:clamp(15px,2.2vw,18px);color:var(--muted);max-width:56ch}
-
-  .cards{
-    margin-top:52px;
-    display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:14px;
-  }
-  .card{
-    background:var(--panel);
-    border:1px solid var(--line);
-    border-radius:var(--radius);
-    padding:22px;
-    text-decoration:none;
-    color:inherit;
-    transition:transform .2s ease,border-color .2s ease;
-  }
-  .card:hover{transform:translateY(-2px);border-color:rgba(230,180,80,.35)}
-  .card h2{font-size:15px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
-  .card p{font-size:13.5px;color:var(--muted)}
-  .arrow{margin-left:auto;color:var(--accent);font-size:14px}
-
-  footer{
-    padding:26px 0 34px;
-    border-top:1px solid var(--line);
-    font-size:13px;
-    color:var(--muted);
-    display:flex;
-    justify-content:space-between;
-    gap:16px;
-    flex-wrap:wrap;
-  }
-  footer a{color:var(--muted);text-decoration:none}
-  footer a:hover{color:var(--accent)}
-
-  @media (max-width:760px){
-    .cards{grid-template-columns:1fr}
-  }
-  @media (max-width:640px){
-    .nav-links{gap:16px;font-size:13px}
-    main{padding:32px 0 48px}
-    .cards{margin-top:36px}
-  }
-</style>
+<title>白鹭洲</title>
+<meta name="description" content="白鹭洲是服务器旗下的建筑与景观组织。在方块之间，把想法盖成风景。">
+<meta name="theme-color" content="#f6f7f9">
+<meta property="og:title" content="白鹭洲">
+<meta property="og:description" content="在方块之间，把想法盖成风景。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/style.css?v=20261201n">
+<script>document.documentElement.className += ' js';</script>
 </head>
 <body>
 
-<header class="wrap">
-  <div class="nav">
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
     <a class="brand" href="/">
-      <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true">
-        <rect width="100" height="100" rx="24" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="4"/>
-        <path d="M28 66c14 0 22-10 22-22 0 12 8 22 22 22" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round"/>
-      </svg>
-      <span>bailuzhou</span>
+      <span class="mark">
+        <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span>白鹭洲</span>
     </a>
-    <nav class="nav-links">
-      <a href="#about">关于</a>
-      <a href="#notes">笔记</a>
-      <a href="#contact">联系</a>
+    <nav class="nav-links" aria-label="主导航">
+      <span class="nav-pill" aria-hidden="true"></span>
+      <a href="/about/">关于</a>
+      <a href="/history/">历史</a>
+      <a href="/members/">成员</a>
+      <a href="/works/">成果</a>
+      <a href="/community/">社区</a>
+      <a class="nav-cta" href="/join/">加入</a>
     </nav>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navDrawer" aria-label="展开导航">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-drawer" id="navDrawer">
+    <a href="/about/">关于</a>
+    <a href="/history/">历史</a>
+    <a href="/members/">成员</a>
+    <a href="/works/">成果</a>
+    <a href="/community/">社区</a>
+    <a href="/join/" class="drawer-cta">加入我们 →</a>
   </div>
 </header>
 
-<main class="wrap">
-  <section class="hero">
-    <span class="eyebrow"><span class="dot"></span>站点正在搭建</span>
-    <h1>把想法，<br>慢慢<em>写成字</em>。</h1>
-    <p class="lede">这里是 bailuzhou.top。一个用来记录、整理和存放东西的地方 —— 还没有急着填满，先把壳子立起来。</p>
+<main>
 
-    <div class="cards" id="about">
-      <a class="card" href="#notes">
-        <h2>笔记<span class="arrow">→</span></h2>
-        <p>读到、想到、踩过的坑，随手记下来。</p>
-      </a>
-      <a class="card" href="#notes">
-        <h2>作品<span class="arrow">→</span></h2>
-        <p>做完的东西，值得留个入口。</p>
-      </a>
-      <a class="card" href="#contact">
-        <h2>关于<span class="arrow">→</span></h2>
-        <p>一个人，一台电脑，一些好奇心。</p>
-      </a>
+  <section class="masthead">
+    <div class="mast-kicker" data-reveal>服务器旗下 · 建筑与景观组织</div>
+    <div class="mast-title-wrap"><h1 class="mast-title">白鹭洲</h1></div>
+    <div class="mast-rule" data-reveal style="--d:160ms"><span></span></div>
+    <span class="mast-ghost" aria-hidden="true">BAILUZHOU</span>
+
+    <div class="wrap mast-bottom">
+      <span class="mast-scroll">向下</span>
+      <span>长期开放招募</span>
     </div>
   </section>
+
+  <section class="statement">
+    <div class="wrap">
+      <p class="statement-lead" data-reveal>在方块之间，<br>把想法盖成风景。</p>
+      <p class="statement-body" data-reveal style="--d:100ms">
+        白鹭洲不是管理组，也不是服务器的官方部门。我们做建筑、景观与活动场景 —— 更像是被默认信任的一小撮人：
+        服务器给一块地、一些权限，我们回给它能拿得出手的作品。
+      </p>
+    </div>
+  </section>
+
+  <section class="entries">
+    <div class="wrap">
+
+      <a class="entry" href="/about/" data-reveal>
+        <span class="n">01</span>
+        <h2>关于</h2>
+        <p>我们是谁、怎么分工、用什么规矩做事 —— 以及和服务器到底是什么关系。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <a class="entry" href="/works/" data-reveal style="--d:80ms">
+        <span class="n">02</span>
+        <h2>成果</h2>
+        <p>做过的工程，按批排下来。主城、河岸、山脊、灯会，一页一页看。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <a class="entry" href="/join/" data-reveal style="--d:160ms">
+        <span class="n">03</span>
+        <h2>加入</h2>
+        <p>四步进来，不看简历看作品。什么都不会也可以先聊聊想法。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="facts-strip" data-reveal>
+      <div><span class="k">隶属</span><b>服务器旗下</b></div>
+      <div><span class="k">分组</span><b>设计 · 施工 · 运营</b></div>
+      <div><span class="k">成立</span><b>20XX</b></div>
+      <div><span class="k">招募</span><b>长期开放</b></div>
+    </div>
+  </div>
+
 </main>
 
-<footer class="wrap" id="contact">
-  <span>© <span id="year">2026</span> bailuzhou.top</span>
-  <span>由 Cloudflare Pages 提供托管</span>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-in">
+      <div>
+        <div class="foot-brand">白鹭洲</div>
+        <p class="foot-note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <a href="/about/">关于</a>
+        <a href="/history/">历史</a>
+        <a href="/members/">成员</a>
+        <a href="/works/">成果</a>
+        <a href="/community/">社区</a>
+        <a href="/account/">账号</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> 白鹭洲 · bailuzhou.top</span>
+      <span>由 Cloudflare Pages 托管</span>
+    </div>
+  </div>
 </footer>
 
-<script>
-  document.getElementById('year').textContent = new Date().getFullYear();
-</script>
+<script src="/assets/app.js?v=20261201n" defer></script>
+<script src="/assets/backend-config.js?v=20261201n" defer></script>
+<script src="/assets/site-data.js?v=20261201n" defer></script>
 </body>
 </html>

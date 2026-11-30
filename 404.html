@@ -3,32 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>404 · bailuzhou</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230d1117'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23e6b450' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>404 · 白鹭洲</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-  :root{--bg:#0b0d10;--text:#e8eaed;--muted:#8b939e;--accent:#e6b450}
-  @media (prefers-color-scheme:light){:root{--bg:#f7f6f3;--text:#16181c;--muted:#6b7280;--accent:#a8712a}}
+  :root{
+    --paper:#f6f7f9; --ink:#111418; --muted:#6d7683;
+    --teal:#1f6f6b; --line:rgba(17,20,24,.08);
+    --sh:0 2px 6px rgba(21,29,44,.05), 0 30px 60px -26px rgba(21,29,44,.24);
+  }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
-    min-height:100vh;display:flex;align-items:center;justify-content:center;
-    background:var(--bg);color:var(--text);text-align:center;padding:24px;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; display:grid; place-items:center; padding:24px;
+    background:var(--paper); color:var(--ink); text-align:center;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(760px 420px at 20% -10%, rgba(61,76,138,.07), transparent 68%),
+                     radial-gradient(680px 380px at 84% -4%, rgba(31,111,107,.07), transparent 68%);
   }
-  .code{font-size:clamp(72px,18vw,140px);line-height:1;letter-spacing:-.05em;font-weight:650;color:var(--accent)}
-  p{margin:18px 0 30px;color:var(--muted)}
+  .box{
+    background:#fff; border:1px solid var(--line); border-radius:24px;
+    padding:clamp(38px,7vw,64px) clamp(28px,6vw,64px); box-shadow:var(--sh);
+    max-width:520px;
+  }
+  .code{
+    font-family:"Source Han Serif SC","Songti SC",serif;
+    font-size:clamp(56px,12vw,88px); line-height:1; letter-spacing:.04em; font-weight:700;
+    background:linear-gradient(105deg,#101318,#2d3a63 46%,#2c6f6b);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    margin-bottom:18px;
+  }
+  h1{font-size:17px; font-weight:600; letter-spacing:.06em; margin-bottom:10px}
+  p{font-size:14px; color:var(--muted); line-height:1.8; margin-bottom:28px}
   a{
-    display:inline-block;padding:11px 22px;border-radius:999px;
-    border:1px solid var(--accent);color:var(--accent);
-    text-decoration:none;font-size:14px;transition:background .2s,color .2s;
+    display:inline-flex; align-items:center; gap:8px; padding:12px 26px;
+    border-radius:999px; background:var(--ink); color:#fff; text-decoration:none;
+    font-size:14px; transition:transform .2s, box-shadow .2s;
+    box-shadow:0 2px 6px rgba(21,29,44,.14);
   }
-  a:hover{background:var(--accent);color:var(--bg)}
+  a:hover{transform:translateY(-2px); box-shadow:0 12px 28px -10px rgba(21,29,44,.4)}
 </style>
 </head>
 <body>
-  <div>
+  <div class="box">
     <div class="code">404</div>
-    <p>这条路通向水面，没有落脚的地方。</p>
-    <a href="/">回到岸边</a>
+    <h1>这里什么都没有</h1>
+    <p>你要找的页面不存在，或者已经被挪走了。<br>回岸边看看吧。</p>
+    <a href="/">返回首页</a>
   </div>
 </body>
 </html>

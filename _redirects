@@ -1,0 +1,5 @@
+# 博客列表页已并入社区（/community/ 的「文章」视图）
+# 只重定向列表页本身，文章子页 /blog/xxx/ 保持原地址
+# 不带 #articles 片段：片段的兼容性因托管商而异，落地后点一下「文章」即可
+/blog      /community/  301
+/blog/     /community/  301
