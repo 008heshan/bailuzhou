@@ -44,15 +44,17 @@ insert into public.settings (key, value, note) values
 on conflict (key) do nothing;
 
 -- ---------- 关于页 ----------
+-- 善姐在后台改过的内容（标题/副题/首屏信息行）按截图抄进来了；
+-- 用合并更新：只覆盖这里列出的字段，其他字段保留数据库里的现状。
 insert into public.settings (key, value, note) values
   ('about', '{
     "kicker": "ABOUT",
-    "title": "一群想把方块<br>盖好的家伙",
-    "lede": "白鹭洲是服务器旗下的玩家组织。不是管理组，也不是官方部门 —— 我们只是被默认信任的一小撮人。",
+    "title": "大家都是<br>惹袅的好宝宝",
+    "lede": "洲聚一方水土，鹭鸣万里长空。",
     "meta": [
-      {"k": "隶属", "v": "服务器旗下"},
-      {"k": "分组", "v": "设计 / 施工 / 运营"},
-      {"k": "成立", "v": "20XX"}
+      {"k": "隶属", "v": "TSL旗下"},
+      {"k": "分组", "v": "生电/建筑/养老"},
+      {"k": "成立", "v": "2025"}
     ],
     "overview": {
       "label": "OVERVIEW · 一览",
@@ -109,14 +111,15 @@ insert into public.settings (key, value, note) values
       }
     ]
   }'::jsonb, '关于页：首屏、一览板块、四个章节')
-on conflict (key) do nothing;
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 加入页 ----------
+-- 副题和 FAQ 第一、四条按截图抄了你的新文案；FAQ 顺序按截图调成：关系 → 在线 → 建筑 → 招募。
 insert into public.settings (key, value, note) values
   ('join', '{
     "kicker": "JOIN",
     "title": "怎么加入",
-    "lede": "四步，没有笔试，也不看你在线多少小时。我们只看两件事：你想做什么，以及你愿不愿意把它做完。",
+    "lede": "无论是想加入、合作，还是单纯打个招呼，白鹭洲的门一直开着。",
     "steps": [
       {"no": "01", "title": "报名",     "desc": "填一份很短的报名表：你是谁、会什么、想做什么。五分钟能填完，不用写小作文。"},
       {"no": "02", "title": "交作品",   "desc": "截图、存档、坐标都行，能看出水平就可以。暂时没有作品也没关系，写清楚你想做什么，一样会聊。"},
@@ -133,13 +136,13 @@ insert into public.settings (key, value, note) values
     },
     "faq_title": "常见问题",
     "faq": [
-      {"q": "白鹭洲和服务器官方是什么关系？", "a": "协作关系，不是隶属管理。我们在服务器里做建筑与场景，服务器给我们相应的权限和支持；但组织内部的决定、招新、项目安排，都由我们自己定。"},
+      {"q": "白鹭洲和TSL是什么关系?", "a": "白鹭洲是TSL里的一个小镇!"},
+      {"q": "需要经常在线吗?", "a": "要是有时间就最好的啦~"},
       {"q": "一定要会建筑才能加入吗？", "a": "不一定。会建筑当然好，但我们也需要会做图、会写文案、会剪视频、会组织活动的人。真的什么都还不会，只要有耐心学，见习期就是为这个准备的。"},
-      {"q": "招募多久开一次？", "a": "长期开放，没有固定的「招募季」。有名额就聊，没有名额就先把你记下来，下次优先。"},
-      {"q": "需要经常在线吗？", "a": "不需要。我们更看重交付，而不是在线时长。工程有节点，能按约定交东西就行。"}
+      {"q": "招募多久开一次？", "a": "长期开放，没有固定的「招募季」。有名额就聊，没有名额就先把你记下来，下次优先。"}
     ]
   }'::jsonb, '加入页：四步流程、报名卡、常见问题')
-on conflict (key) do nothing;
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 社区页（左右栏文案 + 假数据卡片） ----------
 insert into public.settings (key, value, note) values
@@ -187,43 +190,57 @@ insert into public.settings (key, value, note) values
   ('history', '{
     "kicker": "TIMELINE",
     "title": "小镇的历史",
-    "lede": "从一片什么都没有的荒地开始，到现在有主城、有河岸、有港区。这一段记的是镇子怎么一点点长出来的。"
+    "lede": "一笔一画，皆是用过的时光。"
   }'::jsonb, '历史页首屏')
-on conflict (key) do nothing;
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 成果页 ----------
+-- 副题按截图原样抄的「日日日夜夜」，工具条备注你清空了（留空字符串）
 insert into public.settings (key, value, note) values
   ('works', '{
     "kicker": "WORKS",
-    "title": "做过的事",
-    "lede": "按一批一批的工程排下来。点开看细节和图 —— 图还没补，先把位置留着。",
-    "note": "示例内容，替换成真实工程"
+    "title": "白鹭的成绩",
+    "lede": "日日日夜夜，汗水心血。",
+    "note": ""
   }'::jsonb, '成果页首屏与工具条备注')
-on conflict (key) do nothing;
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 活动页 ----------
 insert into public.settings (key, value, note) values
   ('events', '{
     "kicker": "EVENTS",
     "title": "活动",
-    "lede": "在建镇之外，我们也会办点别的：灯会、开放日、清理和补种。大多是临时起意，办完就散。"
+    "lede": "活动 or 比赛"
   }'::jsonb, '活动页首屏')
-on conflict (key) do nothing;
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 成员页 ----------
+-- 用合并更新：你已经改过的 members 内容不会被覆盖，只补 titles / count_format 两个新组。
 insert into public.settings (key, value, note) values
   ('members', '{
     "kicker": "MEMBERS",
     "title": "成员",
-    "lede": "现在的人不多，但都还在。上面是拍板的，中间是干活的，最后是欠了人情的人。",
+    "lede": "白鹭的可爱宝宝们",
+    "titles": {
+      "core": "管理层",
+      "team": "成员",
+      "thanks": "特别鸣谢",
+      "alumni": "老朋友"
+    },
+    "count_format": {
+      "core": "{n} 人",
+      "team": "{n} 人 · 还差你",
+      "thanks": "{n} 位",
+      "alumni": "已离开 · {n} 人"
+    },
     "notes": {
       "core":   "管理层不管进度，管的是出了问题谁去答话。多数说完就算数。",
       "team":   "按加入时间排，分组只是主要归属，实际经常串着干。",
       "thanks": "这些人不在名单里，但这块地上有几样东西是他们的。",
       "alumni": "已经不在了，主城好几栋楼还是他们起的。哪天想回来，位置留着。"
     }
-  }'::jsonb, '成员页首屏与各分组说明')
-on conflict (key) do nothing;
+  }'::jsonb, '成员页首屏、分组标题、人数写法与各分组说明')
+on conflict (key) do update set value = public.settings.value || excluded.value;
 
 -- ---------- 做完检查 ----------
 -- select key, jsonb_object_keys(value) from public.settings order by key;

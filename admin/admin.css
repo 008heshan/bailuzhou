@@ -886,6 +886,22 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 0.8; }
   margin-left: 8px;
 }
 
+/* 嵌套分组：虚线框里装一组相关字段 */
+.subgroup {
+  border: 1px dashed var(--line-2);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 14px 16px 6px;
+  margin-bottom: 14px;
+}
+.subgroup > span {
+  display: block;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin-bottom: 12px;
+}
+.subgroup .copy-grid { gap: 0 16px; }
+
 /* 数组编辑器：一张一张的条目卡 */
 .array { display: grid; gap: 10px; }
 .array-item {

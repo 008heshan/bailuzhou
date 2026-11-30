@@ -347,6 +347,18 @@
         { k: 'kicker', label: '眉题', type: 'text' },
         { k: 'title', label: '大标题', type: 'text' },
         { k: 'lede', label: '副题', type: 'area' },
+        { k: 'titles', label: '分组标题（跳转按钮和各段大标题共用）', type: 'group', fields: [
+          { k: 'core', label: '第一段', type: 'text' },
+          { k: 'team', label: '第二段', type: 'text' },
+          { k: 'thanks', label: '第三段', type: 'text' },
+          { k: 'alumni', label: '第四段', type: 'text' },
+        ] },
+        { k: 'count_format', label: '人数写法（{n} 会替换成实际人数）', type: 'group', fields: [
+          { k: 'core', label: '第一段计数', type: 'text' },
+          { k: 'team', label: '第二段计数', type: 'text' },
+          { k: 'thanks', label: '第三段计数', type: 'text' },
+          { k: 'alumni', label: '第四段计数', type: 'text' },
+        ] },
         { k: 'notes', label: '各分组说明', type: 'group', fields: [
           { k: 'core', label: '管理层', type: 'area' },
           { k: 'team', label: '成员', type: 'area' },
@@ -1185,6 +1197,15 @@
   };
 
   const copyField = (f, path, value) => {
+    /* 嵌套分组：递归渲染子字段，容器带个虚线框好认 */
+    if (f.type === 'group') {
+      const sub = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      const body = f.fields.map((sf) => copyField(sf, path + '.' + sf.k, sub[sf.k])).join('');
+      return `<div class="field span2 subgroup">
+        <span>${esc(f.label)}</span>
+        <div class="copy-grid">${body}</div>
+      </div>`;
+    }
     if (f.type === 'list') {
       const items = Array.isArray(value) ? value : [];
       return `<div class="field span2">
@@ -1347,7 +1368,7 @@
     });
   }
 
-  /* 从 DOM 把一组文案收回来 */
+  /* 从 DOM 把一组文案收回来。任何控件没渲染出来就沿用原值，不让一个字段拖垮整次保存 */
   function collectGroup(form, g, original) {
     const out = {};
 
@@ -1355,6 +1376,7 @@
       const path = g.key + '.' + f.k;
       if (f.type === 'json') {
         const ta = form.querySelector(`[name="${path}"]`);
+        if (!ta) { out[f.k] = original[f.k]; return; }
         try {
           out[f.k] = JSON.parse(ta.value);
         } catch (err) {
@@ -1364,11 +1386,14 @@
       }
       if (f.type === 'lines') {
         const ta = form.querySelector(`[name="${path}"]`);
-        out[f.k] = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        out[f.k] = ta
+          ? ta.value.split('\n').map((s) => s.trim()).filter(Boolean)
+          : (Array.isArray(original[f.k]) ? original[f.k] : []);
         return;
       }
       if (f.type === 'list') {
         const box = form.querySelector(`[data-array="${path}"]`);
+        if (!box) { out[f.k] = Array.isArray(original[f.k]) ? original[f.k] : []; return; }
         out[f.k] = Array.from(box.querySelectorAll('[data-item]')).map((el) => {
           const item = {};
           f.item.forEach((sf) => {
@@ -1384,7 +1409,7 @@
         return;
       }
       const input = form.querySelector(`[name="${path}"]`);
-      out[f.k] = input ? input.value : '';
+      out[f.k] = input ? input.value : (original[f.k] == null ? '' : original[f.k]);
     });
 
     return out;
@@ -1396,6 +1421,7 @@
       const path = `${gkey}.${gfield}.${f.k}`;
       if (f.type === 'list') {
         const box = form.querySelector(`[data-array="${path}"]`);
+        if (!box) { out[f.k] = Array.isArray(original[f.k]) ? original[f.k] : []; return; }
         out[f.k] = Array.from(box.querySelectorAll('[data-item]')).map((el) => {
           const item = {};
           f.item.forEach((sf) => {
@@ -1408,11 +1434,13 @@
       }
       if (f.type === 'lines') {
         const ta = form.querySelector(`[name="${path}"]`);
-        out[f.k] = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        out[f.k] = ta
+          ? ta.value.split('\n').map((s) => s.trim()).filter(Boolean)
+          : (Array.isArray(original[f.k]) ? original[f.k] : []);
         return;
       }
       const input = form.querySelector(`[name="${path}"]`);
-      out[f.k] = input ? input.value : '';
+      out[f.k] = input ? input.value : (original[f.k] == null ? '' : original[f.k]);
     });
     return out;
   }

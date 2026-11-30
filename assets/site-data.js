@@ -109,7 +109,8 @@
 
     document.querySelectorAll('[data-copy]').forEach((el) => {
       const v = copyGet(el.dataset.copy);
-      if (typeof v === 'string' && v !== '') {
+      // 后台配了这个字段（哪怕清空了）就以后台为准；没配才用页面里的兜底文字
+      if (typeof v === 'string') {
         el.innerHTML = v;
         touched = true;
       }
@@ -326,6 +327,13 @@
       </div>
     </a>`;
 
+  /* 人数写法：后台 members.count_format 里的 {n} 替换成数字，没配就用默认 */
+  const fmtCount = (key, n, fallback) => {
+    const cf = COPY.members && COPY.members.count_format;
+    const tpl = cf && typeof cf[key] === 'string' && cf[key] ? cf[key] : fallback;
+    return tpl.replace('{n}', String(n));
+  };
+
   const eventState = (d) => {
     const m = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(d || '');
     if (!m) return '<span class="state"></span>';
@@ -427,25 +435,25 @@
           touched = swap(coreGrid, core.map((m, i) => coreCard(m, i === 0)).join('')) || touched;
           reveal(coreGrid);
           const c = $('#coreCount');
-          if (c) c.textContent = core.length + ' 人';
+          if (c) c.textContent = fmtCount('core', core.length, '{n} 人');
         }
         if (members.length) {
           touched = swap(membersBox, members.map(memberCard).join('')) || touched;
           reveal(membersBox);
           const c = $('#teamCount');
-          if (c) c.textContent = members.length + ' 人 · 还差你';
+          if (c) c.textContent = fmtCount('team', members.length, '{n} 人 · 还差你');
         }
         if (thanks.length) {
           touched = swap(thanksList, thanks.map(thanksRow).join('')) || touched;
           reveal(thanksList);
           const c = $('#thanksCount');
-          if (c) c.textContent = thanks.length + ' 位';
+          if (c) c.textContent = fmtCount('thanks', thanks.length, '{n} 位');
         }
         if (alumni.length) {
           touched = swap(alumniGrid, alumni.map(alumniRow).join('')) || touched;
           reveal(alumniGrid);
           const c = $('#alumniCount');
-          if (c) c.textContent = '已离开 · ' + alumni.length + ' 人';
+          if (c) c.textContent = fmtCount('alumni', alumni.length, '已离开 · {n} 人');
         }
       }
     }
