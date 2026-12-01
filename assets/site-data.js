@@ -516,6 +516,68 @@
       </div>
     </article>`;
 
+  /* 机器坐标：整块点一下复制 */
+  const machineCard = (m) => `<article class="machine" data-reveal>
+      <div class="m-head"><b>${esc(m.name)}</b></div>
+      <button class="m-coords" type="button" data-copy-coord="${esc(m.coords)}" title="点一下复制坐标">
+        <code>${esc(m.coords)}</code>
+        <span class="m-tip">复制</span>
+      </button>
+      ${m.note ? `<p>${esc(m.note)}</p>` : ''}
+    </article>`;
+
+  /* 群务选举：只显示当期（term 为空算长期；都对不上就把全部拿出来，别让页面空掉） */
+  const termNow = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  };
+
+  const currentSeats = (rows) => {
+    const now = termNow();
+    const hit = rows.filter((r) => !r.term || String(r.term).trim() === now);
+    return hit.length ? hit : rows;
+  };
+
+  /* 名单：一行三格的卡片，镇长独占上面一整行 */
+  const seatCard = (s, lead) => {
+    const who = String(s.name || '').trim();
+    return `<article class="seat${lead ? ' is-lead' : ''}" data-reveal>
+      <div class="seat-role">${esc(s.seat)}</div>
+      ${who
+        ? `<div class="seat-name">${esc(who)}</div>`
+        : '<div class="seat-name is-empty">待定</div>'}
+      ${s.note ? `<p>${esc(s.note)}</p>` : ''}
+      ${s.term ? `<span class="seat-term">${esc(s.term)}</span>` : ''}
+    </article>`;
+  };
+
+  const rosterHtml = (rows) => {
+    const seatOf = (r) => String(r.seat || '').trim();
+    const isLead = (r) => seatOf(r) === '镇长';
+    const isHead = (r) => /主管$/.test(seatOf(r));
+    const isVice = (r) => /大副$/.test(seatOf(r));
+
+    const lead = rows.filter(isLead);
+    const heads = rows.filter((r) => !isLead(r) && isHead(r));
+    const vices = rows.filter((r) => !isLead(r) && isVice(r));
+    const rest = rows.filter((r) => !isLead(r) && !isHead(r) && !isVice(r));
+
+    return lead.map((r) => seatCard(r, true)).join('')
+      + heads.map((r) => seatCard(r)).join('')
+      + vices.map((r) => seatCard(r)).join('')
+      + rest.map((r) => seatCard(r)).join('');
+  };
+
+  /* 本期 / 下次换选：每月 1 日 */
+  function paintElectDates() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const term = now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月';
+    const fmt = next.getFullYear() + '.' + String(next.getMonth() + 1).padStart(2, '0') + '.01';
+    document.querySelectorAll('[data-term-now]').forEach((el) => { el.textContent = term; });
+    document.querySelectorAll('[data-next-election]').forEach((el) => { el.textContent = fmt; });
+  }
+
   /* 空状态：社区页没有数据时用它，不拿假帖子糊弄人。
      不再放「发第一条」按钮——发布入口在右上角已经有一个，一个功能只留一个按钮。 */
   const blankCard = (kind) => {
@@ -523,6 +585,19 @@
       return `<div class="feed-blank" data-reveal>
         <b>这里还没有文章</b>
         <p>复盘、方法、公告这类长内容都会放在这里。写好了交给运营组，或者等我们有空。</p>
+      </div>`;
+    }
+    if (kind === 'machines') {
+      return `<div class="feed-blank" data-reveal>
+        <b>还没有录机器</b>
+        <p>管理员在后台「机器坐标」里加一条，这里就会出现。</p>
+      </div>`;
+    }
+    if (kind === 'seats') {
+      const tip = copyGet('election.empty');
+      return `<div class="feed-blank" data-reveal>
+        <b>本期名单还没贴出来</b>
+        <p>${esc(typeof tip === 'string' && tip ? tip : '每月 1 日换选，名单由管理员在后台「群务选举」里更新。')}</p>
       </div>`;
     }
     if (kind === 'events') {
@@ -556,6 +631,8 @@
     const worksGrid = $('#worksGrid');
     const eventsBox = $('.events');
     const townBox = $('.town');
+    const machineList = $('#machineList');
+    const seatList = $('#seatList');
 
     // 1) 全站文案：跟页面数据并行拉；文案一到就先亮文字，列表等数据到位再亮
     let copyTouched = false;
@@ -580,6 +657,8 @@
     if (worksGrid) need.push(api('works', 'select=*&status=eq.published&order=sort.asc'));
     if (eventsBox) need.push(api('events', 'select=*&status=eq.published&order=sort.asc'));
     if (townBox) need.push(api('history_items', 'select=*&status=eq.published&order=sort.asc'));
+    if (machineList) need.push(api('machines', 'select=*&status=eq.published&order=sort.asc'));
+    if (seatList) need.push(api('election_seats', 'select=*&status=eq.published&order=sort.asc'));
 
     const results = await Promise.allSettled(need);
     await profilesLoad;
@@ -678,6 +757,25 @@
       if (rows && rows.length) {
         touched = swap(townBox, rows.map(historyRow).join('')) || touched;
         reveal(townBox);
+      }
+    }
+    if (machineList) {
+      const rows = take();
+      const allowEmpty = machineList.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = rows || [];
+        touched = swap(machineList, list.length ? list.map(machineCard).join('') : blankCard('machines')) || touched;
+        reveal(machineList);
+      }
+    }
+    if (seatList) {
+      const rows = take();
+      const allowEmpty = seatList.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = currentSeats(rows || []);
+        touched = swap(seatList, list.length ? rosterHtml(list) : blankCard('seats')) || touched;
+        reveal(seatList);
+        paintElectDates();
       }
     }
     // 文案阶段收尾（通常早就完成了，这里只是兜个底）
@@ -881,6 +979,20 @@
       toast('链接已复制，发给别人吧');
     } catch (err) {
       window.prompt('复制这个链接：', url);
+    }
+  });
+
+  /* ---------- 复制机器坐标 ---------- */
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy-coord]');
+    if (!btn) return;
+    const text = btn.dataset.copyCoord || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('已复制：' + text);
+    } catch (err) {
+      window.prompt('复制这个坐标：', text);
     }
   });
 

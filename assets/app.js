@@ -123,7 +123,9 @@
   const navLinks = document.querySelector('.nav-links');
   const navPill = navLinks && navLinks.querySelector('.nav-pill');
   if (navLinks && navPill) {
-    const links = Array.from(navLinks.querySelectorAll('a:not(.nav-cta)'));
+    // 只取导航条这一层的链接：「更多」里的外链不该被胶囊逻辑接管
+    const links = Array.from(navLinks.children)
+      .filter((el) => el.tagName === 'A' && !el.classList.contains('nav-cta'));
     // 首页、加入、账号这几页没有对应的导航项：别把胶囊停在第一个链接上
     const current = navLinks.querySelector('a.is-current');
     const cs = getComputedStyle(navLinks);
@@ -162,6 +164,32 @@
 
     window.addEventListener('load', () => place(current, false));
     window.addEventListener('resize', () => place(current, false));
+  }
+
+  /* ---------- 导航「更多」：两个外站入口 ---------- */
+  const moreWrap = document.querySelector('.nav-more');
+  if (moreWrap) {
+    const moreBtn = moreWrap.querySelector('.nav-more-btn');
+    const moreMenu = moreWrap.querySelector('.nav-more-menu');
+    const setMore = (open) => {
+      moreMenu.hidden = !open;
+      moreWrap.classList.toggle('is-open', open);
+      moreBtn.setAttribute('aria-expanded', String(open));
+    };
+    moreBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setMore(moreMenu.hidden);
+    });
+    document.addEventListener('click', (e) => {
+      if (!moreWrap.contains(e.target)) setMore(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !moreMenu.hidden) {
+        setMore(false);
+        moreBtn.focus();
+      }
+    });
   }
 
   /* ---------- 移动端菜单 ---------- */

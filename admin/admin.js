@@ -184,6 +184,38 @@
       ],
     },
     {
+      key: 'machines',
+      label: '机器坐标',
+      table: 'machines',
+      titleField: 'name',
+      desc: '前台「更多 → 机器坐标」。坐标原样显示，写成什么格式都行，玩家点一下会复制。',
+      order: { col: 'sort', asc: true },
+      fields: [
+        { k: 'name', label: '机器名', type: 'text', required: true, placeholder: '刷沙机' },
+        { k: 'coords', label: '坐标', type: 'text', required: true, span: 2, placeholder: '-3102 69 -99728' },
+        { k: 'note', label: '说明（可选）', type: 'textarea', span: 2, rows: 3, placeholder: '包含…、怎么用、注意什么' },
+        { k: 'sort', label: '排序', type: 'number' },
+        { k: 'status', label: '状态', type: 'select', options: OPT_STATUS },
+      ],
+    },
+    {
+      key: 'election_seats',
+      label: '群务选举',
+      table: 'election_seats',
+      titleField: 'name',
+      desc: '每月 1 日换选。名字留空就显示「待定」，方便先占位置；term 留空 = 长期有效，填 2026-12 只在那个月显示。',
+      order: { col: 'sort', asc: true },
+      rowSub: (r) => [r.seat, r.term].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'seat', label: '职务', type: 'text', required: true, placeholder: '镇长 / 建筑主管…' },
+        { k: 'name', label: '获选人', type: 'text', placeholder: '留空 = 这个位置还空着，前台显示「待定」' },
+        { k: 'term', label: '任期', type: 'text', placeholder: '留空=长期；或 2026-12' },
+        { k: 'sort', label: '排序', type: 'number' },
+        { k: 'status', label: '状态', type: 'select', options: OPT_STATUS },
+        { k: 'note', label: '职责 / 备注', type: 'textarea', span: 2, rows: 3 },
+      ],
+    },
+    {
       key: 'comments',
       label: '评论',
       table: 'comments',
@@ -353,6 +385,24 @@
         { k: 'title', label: '大标题', type: 'text' },
         { k: 'lede', label: '副题', type: 'area' },
         { k: 'note', label: '工具条备注（条目数后面那句）', type: 'text' },
+      ],
+    },
+    {
+      key: 'machines', label: '机器坐标页',
+      fields: [
+        { k: 'kicker', label: '眉题', type: 'text' },
+        { k: 'title', label: '大标题', type: 'text' },
+        { k: 'lede', label: '副题', type: 'area' },
+        { k: 'note', label: '标题下那句小字', type: 'area' },
+      ],
+    },
+    {
+      key: 'election', label: '成员页 · 群务选举',
+      fields: [
+        { k: 'title', label: '段落标题', type: 'text' },
+        { k: 'lede', label: '段落说明', type: 'area' },
+        { k: 'rule', label: '换选说明（横幅那句）', type: 'text' },
+        { k: 'empty', label: '名单为空时的那句话', type: 'text' },
       ],
     },
     {

@@ -7,7 +7,7 @@
 <meta name="description" content="白鹭洲的成员名单与分组。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=4c1407b6">
+<link rel="stylesheet" href="/assets/style.css?v=1580eac1">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
 <script>document.documentElement.className += ' js';</script>
 
@@ -42,6 +42,17 @@
       <a href="/members/" class="is-current">成员</a>
       <a href="/works/">成果</a>
       <a href="/community/">社区</a>
+      <div class="nav-more">
+        <button class="nav-more-btn" type="button" aria-haspopup="true" aria-expanded="false">
+          更多
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="nav-more-menu" hidden>
+          <a href="/machines/"><b>机器坐标</b><span>machines</span></a>
+          <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer"><b>备货系统</b><span>litetrack</span></a>
+          <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer"><b>贡献商店</b><span>coin-admin</span></a>
+        </div>
+      </div>
       <a class="nav-cta" href="/join/">加入</a>
     </nav>
     <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navDrawer" aria-label="展开导航">
@@ -54,6 +65,8 @@
     <a href="/members/" class="is-current">成员</a>
     <a href="/works/">成果</a>
     <a href="/community/">社区</a>
+    <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer">备货系统 ↗</a>
+    <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer">贡献商店 ↗</a>
     <a href="/join/" class="drawer-cta">加入我们 →</a>
   </div>
 </header>
@@ -67,6 +80,7 @@
       <a href="#core" data-copy="members.titles.core">管理层</a>
       <a href="#team" data-copy="members.titles.team">成员</a>
       <a href="#thanks" data-copy="members.titles.thanks">特别鸣谢</a>
+      <a href="#election" data-copy="election.title">群务选举</a>
     </div>
   </div>
 </div>
@@ -201,6 +215,7 @@
     </div>
     </section>
 
+
     <section class="grp" id="thanks">
       <div class="grp-head" data-reveal>
         <h2 data-copy="members.titles.thanks">特别鸣谢</h2>
@@ -243,6 +258,21 @@
       </div>
     </section>
 
+    <section class="grp" id="election">
+      <div class="grp-head" data-reveal>
+        <h2 data-copy="election.title">群务选举</h2>
+      </div>
+      <p class="grp-note" data-reveal style="--d:40ms" data-copy="election.lede">每个月重新选一次，谁在什么位置、负责什么，都写在这一段。</p>
+
+      <div class="elect-rule" data-reveal style="--d:80ms">
+        <span class="er-dot" aria-hidden="true"></span>
+        <b data-copy="election.rule">每月 1 日重新选举，名单当天更新。</b>
+        <span class="er-term">本期 <b data-term-now>—</b></span>
+        <span class="er-next">下次换选 <b data-next-election>—</b></span>
+      </div>
+
+      <div class="seat-grid cms-wait" id="seatList" data-allow-empty style="margin-top:16px"></div>
+    </section>
   </div>
 </main>
 
@@ -269,8 +299,8 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=4c1407b6" defer></script>
-<script src="/assets/backend-config.js?v=4c1407b6" defer></script>
-<script src="/assets/site-data.js?v=4c1407b6" defer></script>
+<script src="/assets/app.js?v=1580eac1" defer></script>
+<script src="/assets/backend-config.js?v=1580eac1" defer></script>
+<script src="/assets/site-data.js?v=1580eac1" defer></script>
 </body>
 </html>

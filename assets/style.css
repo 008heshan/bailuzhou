@@ -3188,3 +3188,238 @@ select:focus-visible {
 
 /* hidden 属性被 display:flex 之类的规则盖掉了（.topic-bar 就是），补一条兜底 */
 [hidden] { display: none !important; }
+
+/* ============================================================
+   23 导航「更多」：指向另外两个站点的入口
+   只做跳转，不改任何业务。
+   ============================================================ */
+.nav-more { position: relative; display: flex; }
+.nav-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s, background 0.2s;
+}
+.nav-more-btn:hover,
+.nav-more.is-open .nav-more-btn { color: var(--ink); background: rgba(17, 20, 24, 0.04); }
+.nav-more-btn svg { flex: none; color: var(--faint); transition: transform 0.2s; }
+.nav-more.is-open .nav-more-btn svg { transform: rotate(180deg); }
+
+.nav-more-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  min-width: 212px;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--sh-lg);
+}
+.nav-links .nav-more-menu a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  transition: background 0.16s, color 0.16s;
+}
+.nav-links .nav-more-menu a:hover { background: var(--paper-2); color: var(--ink); }
+.nav-more-menu a b { font-weight: 500; }
+.nav-more-menu a span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+
+/* ============================================================
+   24 机器坐标 / 群务选举
+   ============================================================ */
+.page-note { margin-top: 14px; font-size: 12.5px; color: var(--faint); }
+
+.machine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.machine {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 18px 20px 16px;
+  box-shadow: var(--sh-sm);
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.25s;
+}
+.machine:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+.m-head b { font-size: 16px; letter-spacing: 0.02em; }
+.m-coords {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px dashed var(--line-2);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: copy;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+}
+.m-coords code { font-family: inherit; letter-spacing: 0.02em; }
+.m-coords:hover {
+  color: var(--teal);
+  border-color: rgba(31, 111, 107, 0.35);
+  background: rgba(31, 111, 107, 0.05);
+}
+.m-tip { margin-left: auto; font-size: 11px; letter-spacing: 0.06em; color: var(--faint); }
+.m-coords:hover .m-tip { color: var(--teal); }
+.machine p { margin-top: 10px; font-size: 12.6px; line-height: 1.8; color: var(--muted); }
+
+.elect-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding: 12px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.66);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.er-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 3px rgba(31, 111, 107, 0.14);
+  flex: none;
+}
+.elect-rule b { font-weight: 500; }
+.er-term,
+.er-next {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+.er-term { margin-left: auto; }
+.er-next { margin-left: 2px; }
+.er-term b,
+.er-next b { color: var(--ink-2); }
+
+@media (max-width: 680px) {
+  .machine-grid { grid-template-columns: 1fr; }
+  .elect-rule { border-radius: var(--r-md); }
+  .er-term { margin-left: 0; }
+}
+
+/* 名单里还没选出来的位置 */
+.seat-name.is-empty {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+}
+
+/* ============================================================
+   名单：一行三格的卡片，镇长跨满上面一整行
+   ============================================================ */
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 116px;
+  padding: 18px 20px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-sm);
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.25s;
+}
+.seat:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+.seat-role {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+.seat-name {
+  margin-top: 8px;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.seat-name.is-empty {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+}
+.seat p { margin-top: 8px; font-size: 12.6px; line-height: 1.8; color: var(--muted); }
+.seat-term {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+/* 镇长：跨三格，深色，居中 */
+.seat.is-lead {
+  grid-column: 1 / -1;
+  align-items: center;
+  text-align: center;
+  min-height: 132px;
+  padding: 22px 24px;
+  background: linear-gradient(150deg, #171b21, #232a33);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 6px rgba(21, 29, 44, 0.08), 0 18px 36px -20px rgba(21, 29, 44, 0.5);
+}
+.seat.is-lead:hover { box-shadow: 0 4px 12px rgba(21, 29, 44, 0.1), 0 26px 48px -22px rgba(21, 29, 44, 0.6); }
+.seat.is-lead .seat-role { color: rgba(255, 255, 255, 0.5); letter-spacing: 0.2em; }
+.seat.is-lead .seat-name { margin-top: 10px; font-size: clamp(24px, 3vw, 30px); color: #fff; }
+.seat.is-lead .seat-name.is-empty { font-size: 17px; color: rgba(255, 255, 255, 0.42); }
+.seat.is-lead p { color: rgba(255, 255, 255, 0.6); max-width: 44ch; }
+.seat.is-lead .seat-term { color: rgba(255, 255, 255, 0.4); }
+
+@media (max-width: 900px) {
+  .seat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seat.is-lead { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .seat-grid { grid-template-columns: 1fr; }
+  .seat { min-height: 0; }
+}
