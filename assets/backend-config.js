@@ -8,3 +8,20 @@ window.BAILUZHOU_BACKEND = {
   url: "https://uunkxpdefnwvdhtfngvt.supabase.co",
   anonKey: "sb_publishable_BfqcDYrqOLAQ3zj6GQQxvA_g9bt-KT5",
 };
+
+/* 文案先动手。
+   这份配置在 <head> 里 async 加载，一到手就把 settings 请求发出去；
+   site-data.js 跑起来时直接捡现成的结果，省掉「等 JS 下载完再发请求」那一跳。
+   后端没配 / 老浏览器没有 fetch 就什么都不做，site-data.js 会自己再发。 */
+(function () {
+  var c = window.BAILUZHOU_BACKEND;
+  if (!c.url || !c.anonKey || !window.fetch) return;
+  if (location.pathname.indexOf('/admin') === 0) return; // 后台自己会拉，别重复
+  window.__bzCopyReady = fetch(c.url.replace(/\/$/, '') + '/rest/v1/settings?select=key,value', {
+    headers: { apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey },
+    // 让个道：样式和脚本比这几 KB 文案更要紧，慢网下别抢它们的带宽
+    priority: 'low',
+  })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; });
+})();

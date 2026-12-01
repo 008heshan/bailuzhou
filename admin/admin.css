@@ -842,6 +842,51 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 0.8; }
   font-weight: 600;
 }
 
+/* ---------- 侧栏：主类 + 子项 ---------- */
+.nav-group { display: grid; gap: 2px; margin-top: 14px; }
+.side-nav .nav-g {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+  padding: 2px 10px 4px;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.side-nav .nav-g:hover { color: var(--ink-2); background: none; }
+.side-nav .nav-g span { flex: 1; }
+.side-nav .nav-g em { font-size: 10px; letter-spacing: 0; }
+.nav-caret { flex: none; color: var(--muted); opacity: 0.8; transition: transform 0.18s; }
+.side-nav .nav-g[aria-expanded="false"] .nav-caret { transform: rotate(-90deg); }
+
+.nav-sub {
+  display: grid;
+  gap: 2px;
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.side-nav .nav-sub button { font-size: 12.5px; padding: 6px 9px; }
+
+/* 窄屏：主类标题当分组标签，子项一行行摊开成胶囊 */
+@media (max-width: 860px) {
+  .side-nav { display: grid; gap: 10px; }
+  .nav-group { margin-top: 0; gap: 4px; }
+  .side-nav .nav-g { padding: 0 2px; }
+  .nav-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .side-nav .nav-sub button {
+    padding: 6px 11px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+}
+
 /* ============================================================
    列表状态胶囊：三态
    ============================================================ */

@@ -635,8 +635,12 @@
     const seatList = $('#seatList');
 
     // 1) 全站文案：跟页面数据并行拉；文案一到就先亮文字，列表等数据到位再亮
+    //    backend-config.js 在 <head> 里 async 加载，通常已经先把这份请求发出去了，
+    //    这里直接捡；没赶上（脚本顺序反了 / 配置没配）就自己再发一次，行为不变。
     let copyTouched = false;
-    const copyLoad = api('settings', 'select=key,value')
+    const copyRows = (window.__bzCopyReady || Promise.resolve(null))
+      .then((rows) => rows || api('settings', 'select=key,value'));
+    const copyLoad = copyRows
       .then((rows) => {
         rows.forEach((r) => { COPY[r.key] = r.value; });
         copyTouched = applyCopy();

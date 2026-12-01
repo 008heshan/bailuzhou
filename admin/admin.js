@@ -536,25 +536,89 @@
 
   /* ---------- 侧栏 ---------- */
 
+  /* 概览单列，其余按主类分组。主类可收起，有待办时主类上也挂一个角标，
+     收起来也知道「里面有事」。收起状态记在 localStorage。 */
+  const NAV_GROUPS = [
+    {
+      key: 'content', label: '内容',
+      items: [['posts', '社区帖子'], ['articles', '文章'], ['comments', '评论']],
+    },
+    {
+      key: 'pages', label: '页面',
+      items: [
+        ['members', '成员'], ['works', '成果'], ['events', '活动'],
+        ['history_items', '历史'], ['machines', '机器坐标'], ['election_seats', '群务选举'],
+      ],
+    },
+    {
+      key: 'ops', label: '运营',
+      items: [['applications', '加入报名'], ['media', '媒体文件'], ['settings', '站点文案']],
+    },
+  ];
+  const NAV_FOLD_KEY = 'bz.admin.navFolded';
+  const navFolded = (() => {
+    try { return new Set(JSON.parse(localStorage.getItem(NAV_FOLD_KEY) || '[]')); } catch (e) { return new Set(); }
+  })();
+  const saveFolded = () => {
+    try { localStorage.setItem(NAV_FOLD_KEY, JSON.stringify([...navFolded])); } catch (e) { /* 隐私模式就算了 */ }
+  };
+
   function renderNav() {
-    const btns = [
-      `<button type="button" data-key="overview">概览</button>`,
-      ...COLLECTIONS.map((c) =>
-        `<button type="button" data-key="${c.key}">${esc(c.label)}<em data-count="${c.key}"></em></button>`),
-      `<button type="button" data-key="media">媒体文件</button>`,
-      `<button type="button" data-key="settings">站点文案</button>`,
-    ];
-    $('#sideNav').innerHTML = btns.join('');
-    $$('#sideNav button').forEach((btn) => {
+    const item = (key, label) =>
+      `<button type="button" data-key="${key}">${esc(label)}<em data-count="${key}"></em></button>`;
+
+    $('#sideNav').innerHTML = [
+      `<button type="button" data-key="overview">概览<em data-gpend="all"></em></button>`,
+      ...NAV_GROUPS.map((g) => {
+        const folded = navFolded.has(g.key);
+        return `<div class="nav-group">
+          <button class="nav-g" type="button" data-toggle="${g.key}" aria-expanded="${!folded}">
+            <span>${esc(g.label)}</span>
+            <em data-gpend="${g.key}"></em>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="nav-sub"${folded ? ' hidden' : ''}>
+            ${g.items.map(([k, l]) => item(k, l)).join('')}
+          </div>
+        </div>`;
+      }),
+    ].join('');
+
+    $$('#sideNav [data-key]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.key === currentKey) return;
         open(btn.dataset.key);
       });
     });
+
+    $$('#sideNav [data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = btn.nextElementSibling;
+        const folded = !sub.hidden;
+        sub.hidden = folded;
+        btn.setAttribute('aria-expanded', String(!folded));
+        if (folded) navFolded.add(btn.dataset.toggle);
+        else navFolded.delete(btn.dataset.toggle);
+        saveFolded();
+      });
+    });
   }
 
   const markNav = (key) => {
-    $$('#sideNav button').forEach((b) => b.classList.toggle('is-on', b.dataset.key === key));
+    $$('#sideNav [data-key]').forEach((b) => b.classList.toggle('is-on', b.dataset.key === key));
+    // 当前板块被收在折起来的主类里，就把它展开
+    const on = $(`#sideNav [data-key="${key}"]`);
+    const sub = on && on.closest('.nav-sub');
+    const head = sub && sub.previousElementSibling;
+    if (sub && sub.hidden) {
+      sub.hidden = false;
+      head.setAttribute('aria-expanded', 'true');
+      navFolded.delete(head.dataset.toggle);
+      saveFolded();
+    }
   };
 
   const collOf = (key) => COLLECTIONS.find((c) => c.key === key);
@@ -590,6 +654,23 @@
         el.classList.remove('warn');
       }
     });
+
+    // 主类上的汇总角标：折起来也看得见「这里面有活」
+    let allPending = 0;
+    NAV_GROUPS.forEach((g) => {
+      const pending = g.items.reduce((n, [k]) => n + ((COUNTS[k] || {}).pending || 0), 0);
+      allPending += pending;
+      const el = document.querySelector(`[data-gpend="${g.key}"]`);
+      if (!el) return;
+      el.textContent = pending ? `${pending} 待办` : '';
+      el.classList.toggle('warn', pending > 0);
+    });
+
+    const all = document.querySelector('[data-gpend="all"]');
+    if (all) {
+      all.textContent = allPending ? `${allPending} 待办` : '';
+      all.classList.toggle('warn', allPending > 0);
+    }
   }
 
   /* ---------- 打开板块 ---------- */
