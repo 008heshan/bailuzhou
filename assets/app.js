@@ -171,21 +171,34 @@
   if (moreWrap) {
     const moreBtn = moreWrap.querySelector('.nav-more-btn');
     const moreMenu = moreWrap.querySelector('.nav-more-menu');
+    const isMoreOpen = () => moreWrap.classList.contains('is-open');
+    let moreTimer = 0;
+    // hidden 是硬开关，动画得靠 class：先亮元素再播进场，
+    // 关闭时等退场播完再 hidden，不然收起是硬切。
     const setMore = (open) => {
-      moreMenu.hidden = !open;
+      window.clearTimeout(moreTimer);
+      moreMenu.classList.toggle('is-in', open);
+      moreMenu.classList.toggle('is-out', !open);
       moreWrap.classList.toggle('is-open', open);
       moreBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        moreMenu.hidden = false;
+        return;
+      }
+      moreTimer = window.setTimeout(() => {
+        if (!isMoreOpen()) moreMenu.hidden = true;
+      }, 150);
     };
     moreBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      setMore(moreMenu.hidden);
+      setMore(!isMoreOpen());
     });
     document.addEventListener('click', (e) => {
-      if (!moreWrap.contains(e.target)) setMore(false);
+      if (isMoreOpen() && !moreWrap.contains(e.target)) setMore(false);
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !moreMenu.hidden) {
+      if (e.key === 'Escape' && isMoreOpen()) {
         setMore(false);
         moreBtn.focus();
       }
@@ -590,4 +603,97 @@
       });
     }
   }
+
+  /* ---------- 自绘滚动条 ----------
+     原生那条交给 CSS 收起来，这里只负责画一条自己的。
+     滚轮、键盘、锚点全是浏览器原生行为，这里不接管；
+     唯一多出来的能力是可以按住滑块拖。 */
+  const rail = document.createElement('div');
+  rail.className = 'scroll-rail';
+  rail.setAttribute('aria-hidden', 'true');
+  const railThumb = document.createElement('span');
+  railThumb.className = 'scroll-thumb';
+  rail.appendChild(railThumb);
+  document.body.appendChild(rail);
+
+  let railRaf = 0;
+  let railIdle = 0;
+  let railDrag = null;
+
+  const railMetrics = () => {
+    const view = window.innerHeight;
+    const total = Math.max(document.documentElement.scrollHeight, view);
+    const max = Math.max(total - view, 1);
+    // 滑块最短 44px，长页面也不会细成一条线
+    const height = Math.max(44, Math.round((view / total) * view));
+    const travel = Math.max(view - height, 1);
+    const y = Math.min(window.scrollY, max);
+    return { view, total, max, height, travel, top: Math.round((y / max) * travel) };
+  };
+
+  const railPaint = () => {
+    railRaf = 0;
+    const m = railMetrics();
+    const scrollable = m.total > m.view + 1;
+    rail.classList.toggle('is-on', scrollable);
+    if (!scrollable) {
+      rail.classList.remove('is-awake');
+      return;
+    }
+    railThumb.style.height = `${m.height}px`;
+    railThumb.style.transform = `translate3d(0, ${m.top}px, 0)`;
+  };
+
+  const railQueue = () => {
+    if (railRaf) return;
+    railRaf = window.requestAnimationFrame(railPaint);
+  };
+
+  const railAwake = () => {
+    railQueue();
+    if (!rail.classList.contains('is-on')) return;
+    rail.classList.add('is-awake');
+    window.clearTimeout(railIdle);
+    railIdle = window.setTimeout(() => {
+      if (!railDrag) rail.classList.remove('is-awake');
+    }, 1200);
+  };
+
+  window.addEventListener('scroll', railAwake, { passive: true });
+  window.addEventListener('resize', () => { railQueue(); railAwake(); }, { passive: true });
+  railQueue();
+
+  railThumb.addEventListener('pointerenter', () => rail.classList.add('is-hover'));
+  railThumb.addEventListener('pointerleave', () => {
+    if (!railDrag) rail.classList.remove('is-hover');
+  });
+
+  railThumb.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const m = railMetrics();
+    e.preventDefault();
+    railDrag = { y: e.clientY, scroll: window.scrollY, ratio: m.max / m.travel };
+    // html 上有 scroll-behavior: smooth，拖动时必须临时关掉，否则跟不上手
+    document.documentElement.style.scrollBehavior = 'auto';
+    rail.classList.add('is-drag');
+    try { railThumb.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  railThumb.addEventListener('pointermove', (e) => {
+    if (!railDrag) return;
+    const m = railMetrics();
+    const next = railDrag.scroll + (e.clientY - railDrag.y) * railDrag.ratio;
+    window.scrollTo(0, Math.max(0, Math.min(next, m.max)));
+  });
+
+  const railRelease = (e) => {
+    if (!railDrag) return;
+    railDrag = null;
+    document.documentElement.style.scrollBehavior = '';
+    rail.classList.remove('is-drag');
+    try { railThumb.releasePointerCapture(e.pointerId); } catch (err) {}
+    railAwake();
+  };
+  railThumb.addEventListener('pointerup', railRelease);
+  railThumb.addEventListener('pointercancel', railRelease);
 })();

@@ -234,10 +234,32 @@ img { display: block; max-width: 100%; }
   padding: 6px 15px;
   background: var(--ink);
   color: #fff;
-  box-shadow: none;
-  transition: background 0.2s;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  transition: color 0.2s, box-shadow 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
-.nav-links a.nav-cta:hover { background: #2a3240; color: #fff; box-shadow: none; }
+/* hover 不换底色：黑还是黑，只在底边泛一点青色微光，边线跟着透出主题色 */
+.nav-links a.nav-cta::after {
+  content: "";
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -72%;
+  height: 165%;
+  background: radial-gradient(52% 58% at 50% 100%, rgba(72, 204, 190, 0.5), rgba(31, 111, 107, 0.26) 46%, transparent 74%);
+  opacity: 0;
+  transition: opacity 0.38s ease;
+  pointer-events: none;
+}
+.nav-links a.nav-cta:hover {
+  background: var(--ink);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(90, 214, 200, 0.22),
+    0 0 0 1px rgba(31, 111, 107, 0.16),
+    0 10px 24px -12px rgba(31, 111, 107, 0.6);
+}
+.nav-links a.nav-cta:hover::after { opacity: 0.6; }
 .nav.is-stuck .nav-links { background: rgba(255, 255, 255, 0.86); }
 
 .kicker {
@@ -378,46 +400,68 @@ h3 { font-size: 19px; line-height: 1.5; }
   justify-content: center;
   align-items: center;
   text-align: center;
-  padding: 120px 0 104px;
+  /* 底部这段留白是水印的地盘：水印要整幅铺到屏幕边缘，不能被文字压住 */
+  padding: 126px 0 clamp(196px, 25vh, 264px);
   z-index: 1;
-  overflow: clip;
   transform: translate3d(0, calc(var(--my, 0px) * -1), 0);
 }
-/* 首屏底部的描边大字 */
+/* 首屏底部的描边大字：左右铺到屏幕边缘，靠 mask 渐隐收边，
+   不做硬裁切、不画框线，再把整条轨道推到几乎不动的慢速横移。 */
 .mast-ghost {
   position: absolute;
-  left: 50%;
-  bottom: 0.02em;
-  transform: translateX(calc(-50% + var(--gx, 0px)));
+  left: 0;
+  right: 0;
+  bottom: clamp(4px, 1.2vh, 14px);
+  z-index: 0;
+  overflow: hidden;
+  padding: 0.04em 0 0;
+  pointer-events: none;
+  user-select: none;
+  transform: translate3d(var(--gx, 0px), 0, 0);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+.mast-ghost-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ghost-drift 210s linear infinite;
+}
+.mast-ghost-run { display: flex; flex: none; }
+.mast-ghost-run i {
+  display: block;
+  flex: none;
+  padding-right: 0.3em;
+  font-style: normal;
   font-family: var(--sans);
   font-weight: 800;
   font-size: clamp(72px, 12.4vw, 168px);
-  line-height: 0.9;
+  line-height: 1;
   letter-spacing: 0;
   white-space: nowrap;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(17, 20, 24, 0.075);
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
+  -webkit-text-stroke: 1px rgba(17, 20, 24, 0.042);
+}
+@keyframes ghost-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 
-/* 首屏入场：字距收拢 + 描边字浮现 + 竖线生长
-   入场动画挂在外层 .mast-title-wrap 上，字距靠继承传给标题；
-   渐变文字（background-clip: text）自己带合成层容易出渲染问题，避开它。 */
+/* 首屏入场：标题浮现 + 描边字淡入 + 竖线生长
+   入场动画挂在外层 .mast-title-wrap 上（只动透明度和位移），
+   避开渐变文字（background-clip: text）的合成层动画；
+   字距不参与动画——letter-spacing 继承的是按父级字号折算的绝对值，
+   挂在 wrapper 上传不到大字号标题，必须直接写在 .mast-title 上。 */
 .mast-title-wrap {
-  letter-spacing: 0.08em;
   animation: mast-title 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) 0.06s backwards;
 }
 @keyframes mast-title {
   from {
     opacity: 0;
-    letter-spacing: 0.3em;
     transform: translateY(10px);
   }
   to {
     opacity: 1;
-    letter-spacing: 0.08em;
     transform: none;
   }
 }
@@ -439,13 +483,13 @@ h3 { font-size: 19px; line-height: 1.5; }
   to { transform: scaleX(1); }
 }
 
-/* 左右两条竖线，把版面框住 */
+/* 左右两条竖线，把版面框住；到水印上方就收住，别切进大字里 */
 .masthead::before,
 .masthead::after {
   content: "";
   position: absolute;
   top: 16vh;
-  bottom: 16vh;
+  bottom: clamp(180px, 26vh, 268px);
   width: 1px;
   background: linear-gradient(transparent, var(--line-2), transparent);
 }
@@ -475,20 +519,22 @@ h3 { font-size: 19px; line-height: 1.5; }
   font-family: var(--serif);
   font-size: clamp(84px, 17vw, 218px);
   line-height: 1;
-  letter-spacing: inherit;
+  /* 字距直接按标题自身字号算：0.13em 在 218px 时约 28px，才是真的舒展 */
+  letter-spacing: 0.13em;
   font-weight: 700;
   background: linear-gradient(101deg, #0f1216 0%, #25304f 45%, #2a6a66 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  padding-left: 0.04em; /* 抵消字距造成的视觉偏移 */
+  /* 字距会在最后一个字后面留一格，这里补回来，视觉上才是真的居中 */
+  padding-left: 0.13em;
 }
 .mast-rule {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 16px;
-  margin: clamp(34px, 6vh, 58px) 0 0;
+  margin: clamp(54px, 8.6vh, 88px) 0 0;
   width: min(560px, 70vw);
 }
 .mast-rule::before,
@@ -512,10 +558,8 @@ h3 { font-size: 19px; line-height: 1.5; }
   color: var(--muted);
 }
 .mast-bottom {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 34px;
+  /* 跟着标题走，不再钉死在屏底：和分隔线、水印各留一段呼吸 */
+  margin-top: clamp(48px, 8vh, 88px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1759,13 +1803,14 @@ h3 { font-size: 19px; line-height: 1.5; }
 @media (max-width: 680px) {
   .nav-links { display: none; }
   .home-main { padding-top: 90px; }
-  .masthead { padding: 96px 0 88px; min-height: min(92svh, 760px); }
+  .masthead { padding: 92px 0 clamp(148px, 22vh, 206px); min-height: min(92svh, 760px); }
   .masthead::before, .masthead::after { display: none; }
   .mast-kicker { letter-spacing: 0.24em; font-size: 11px; }
   .mast-title { font-size: clamp(72px, 22vw, 104px); }
-  .mast-ghost { font-size: 16vw; bottom: 56px; letter-spacing: -0.02em; -webkit-text-stroke-width: 0.8px; }
+  .mast-ghost { bottom: 6px; }
+  .mast-ghost-run i { font-size: 17vw; letter-spacing: -0.02em; -webkit-text-stroke-width: 0.8px; }
   .mast-meta { font-size: 12.5px; letter-spacing: 0.16em; }
-  .mast-bottom { bottom: 24px; font-size: 11.5px; letter-spacing: 0.12em; }
+  .mast-bottom { font-size: 11.5px; letter-spacing: 0.12em; }
   .entry {
     grid-template-columns: 34px minmax(0, 1fr) 26px;
     grid-template-areas: "n h go" "p p p";
@@ -1807,6 +1852,7 @@ h3 { font-size: 19px; line-height: 1.5; }
   .js [data-reveal].is-in { animation: none; }
   .badge i { animation: none; }
   .masthead { transform: none; }
+  .mast-ghost-track { animation: none; }
   .plate::before { transform: none; transition: none; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
@@ -3239,6 +3285,27 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--sh-lg);
+  /* 从按钮下方长出来，不是整块闪现 */
+  transform-origin: calc(100% - 30px) 0;
+  will-change: transform, opacity;
+}
+.nav-more-menu.is-in { animation: menu-pop 0.28s cubic-bezier(0.16, 0.84, 0.26, 1.1) both; }
+.nav-more-menu.is-out { animation: menu-out 0.15s ease both; }
+/* 三条链接跟着轻轻错开，弹出才有层次 */
+.nav-more-menu.is-in a { animation: menu-item 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.nav-more-menu.is-in a:nth-child(2) { animation-delay: 0.035s; }
+.nav-more-menu.is-in a:nth-child(3) { animation-delay: 0.07s; }
+@keyframes menu-pop {
+  from { opacity: 0; transform: translateY(-9px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes menu-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-5px) scale(0.97); }
+}
+@keyframes menu-item {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 .nav-links .nav-more-menu a {
   display: flex;
@@ -3434,4 +3501,72 @@ select:focus-visible {
 @media (max-width: 620px) {
   .seat-grid { grid-template-columns: 1fr; }
   .seat { min-height: 0; }
+}
+
+/* ============================================================
+   25 自绘滚动条
+   原生那条在 Windows 上又粗又灰、还常驻一条槽；
+   这里收起来，画一条自己的：细、稳、带一点主题色。
+   全部 fixed 悬浮，不占位、不改任何布局。
+   ============================================================ */
+html { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar { width: 0; height: 0; }
+
+.scroll-rail {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  z-index: 70;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+/* 能滚就留一条很淡的影子，滚动或悬停时提亮，停手再退回去 */
+.scroll-rail.is-on { opacity: 0.45; }
+.scroll-rail.is-awake,
+.scroll-rail.is-hover,
+.scroll-rail.is-drag { opacity: 1; }
+
+.scroll-rail::before {
+  content: "";
+  position: absolute;
+  top: 12vh;
+  bottom: 12vh;
+  right: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(17, 20, 24, 0.05);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.scroll-rail.is-hover::before,
+.scroll-rail.is-drag::before { opacity: 1; }
+
+.scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  width: 3px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(31, 111, 107, 0.62), rgba(17, 20, 24, 0.42));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.38);
+  pointer-events: auto;
+  cursor: grab;
+  transform: translate3d(0, 0, 0);
+  transition: width 0.22s cubic-bezier(0.2, 0.7, 0.3, 1),
+    right 0.22s cubic-bezier(0.2, 0.7, 0.3, 1), background 0.22s ease;
+}
+.scroll-rail.is-hover .scroll-thumb,
+.scroll-rail.is-drag .scroll-thumb {
+  width: 6px;
+  right: 3px;
+  background: linear-gradient(180deg, var(--teal), #2b3444);
+}
+.scroll-rail.is-drag .scroll-thumb { cursor: grabbing; }
+
+@media (max-width: 860px), (pointer: coarse) {
+  .scroll-rail { display: none; }
 }
