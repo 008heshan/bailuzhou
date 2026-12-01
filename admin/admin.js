@@ -580,8 +580,10 @@
               <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
-          <div class="nav-sub"${folded ? ' hidden' : ''}>
+          <div class="nav-sub${folded ? ' is-folded' : ''}">
+            <div class="nav-sub-in">
             ${g.items.map(([k, l]) => item(k, l)).join('')}
+            </div>
           </div>
         </div>`;
       }),
@@ -596,11 +598,12 @@
 
     $$('#sideNav [data-toggle]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        // 折叠动画靠 class（grid rows 收放 + 淡出），hidden 是硬切就不动了
         const sub = btn.nextElementSibling;
-        const folded = !sub.hidden;
-        sub.hidden = folded;
-        btn.setAttribute('aria-expanded', String(!folded));
-        if (folded) navFolded.add(btn.dataset.toggle);
+        const folding = !sub.classList.contains('is-folded');
+        sub.classList.toggle('is-folded', folding);
+        btn.setAttribute('aria-expanded', String(!folding));
+        if (folding) navFolded.add(btn.dataset.toggle);
         else navFolded.delete(btn.dataset.toggle);
         saveFolded();
       });
@@ -613,8 +616,8 @@
     const on = $(`#sideNav [data-key="${key}"]`);
     const sub = on && on.closest('.nav-sub');
     const head = sub && sub.previousElementSibling;
-    if (sub && sub.hidden) {
-      sub.hidden = false;
+    if (sub && sub.classList.contains('is-folded')) {
+      sub.classList.remove('is-folded');
       head.setAttribute('aria-expanded', 'true');
       navFolded.delete(head.dataset.toggle);
       saveFolded();

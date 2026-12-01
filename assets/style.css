@@ -73,14 +73,18 @@ body {
   flex-direction: column;
 }
 
+/* 纸感噪点：整页盖一层极淡的沙粒（有效强度约 3%），
+   层级压在内容之上、弹层之下，卡片和导航也一起带颗粒，白底才有纸张质感。
+   之前这层 z-index:0 被内容压住、强度只有 ~1.5%，等于没有。 */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: 62;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E");
-  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.03;
   mix-blend-mode: multiply;
 }
 
@@ -190,7 +194,12 @@ img { display: block; max-width: 100%; }
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.62);
   border: 1px solid var(--line);
-  box-shadow: 0 1px 2px rgba(21, 29, 44, 0.03);
+  /* 胶囊自己浮在页面之上：毛玻璃透出底下的内容，再加一撮极弱的落影 */
+  backdrop-filter: blur(10px) saturate(1.35);
+  -webkit-backdrop-filter: blur(10px) saturate(1.35);
+  box-shadow:
+    0 1px 2px rgba(21, 29, 44, 0.04),
+    0 10px 26px -14px rgba(21, 29, 44, 0.22);
 }
 .nav-links a {
   position: relative;
@@ -453,7 +462,27 @@ h3 { font-size: 19px; line-height: 1.5; }
    字距不参与动画——letter-spacing 继承的是按父级字号折算的绝对值，
    挂在 wrapper 上传不到大字号标题，必须直接写在 .mast-title 上。 */
 .mast-title-wrap {
+  position: relative;
   animation: mast-title 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) 0.06s backwards;
+}
+/* Aura：标题背后一团极淡的青-水蓝光晕，字像浮在水面。
+   纯径向渐变本身就软，不再叠 blur（省一层合成）。 */
+.mast-title-wrap::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(680px, 74vw);
+  height: min(340px, 42vw);
+  transform: translate(-50%, -54%);
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(64, 201, 196, 0.14),
+    rgba(96, 165, 250, 0.08) 46%,
+    transparent 72%
+  );
+  z-index: -1;
+  pointer-events: none;
 }
 @keyframes mast-title {
   from {
@@ -528,6 +557,9 @@ h3 { font-size: 19px; line-height: 1.5; }
   color: transparent;
   /* 字距会在最后一个字后面留一格，这里补回来，视觉上才是真的居中 */
   padding-left: 0.13em;
+  /* 立体感：渐变文字是透明字，text-shadow 会透过字形发闷，
+     用 drop-shadow 作用在最终渲染结果上，光晕干净不浑浊 */
+  filter: drop-shadow(0 10px 30px rgba(15, 181, 166, 0.15));
 }
 .mast-rule {
   display: flex;
@@ -1858,6 +1890,14 @@ h3 { font-size: 19px; line-height: 1.5; }
 }
 
 /* ---------- 10 账号页 ---------- */
+/* 左边主卡管登录和资料，右边放指引和快捷入口，别让半屏空着 */
+.acct-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 460px) minmax(260px, 360px);
+  gap: clamp(20px, 3vw, 44px);
+  justify-content: start;
+  align-items: start;
+}
 .acct { max-width: 460px; }
 .acct-card {
   background: var(--card);
@@ -1939,6 +1979,86 @@ h3 { font-size: 19px; line-height: 1.5; }
   color: var(--teal);
   border-color: rgba(31, 111, 107, 0.28);
   background: rgba(31, 111, 107, 0.07);
+}
+
+/* 右栏：指引 + 快捷入口 */
+.acct-side { min-width: 0; }
+.acct-side-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 20px 22px 18px;
+  box-shadow: var(--sh-sm);
+}
+.acct-side-card + .acct-side-card { margin-top: 14px; }
+.acct-side-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+  margin-bottom: 12px;
+}
+.acct-steps,
+.acct-perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.acct-steps { counter-reset: step; }
+.acct-steps li { counter-increment: step; position: relative; padding: 10px 0 10px 34px; }
+.acct-steps li + li,
+.acct-perks li + li { border-top: 1px solid var(--line); }
+.acct-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 13px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--teal);
+}
+.acct-steps b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.acct-steps span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.acct-perks li {
+  position: relative;
+  padding: 10px 0 10px 20px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.acct-perks li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 17px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+  opacity: 0.5;
+}
+.acct-side-note { font-size: 11.5px; color: var(--faint); line-height: 1.8; margin: 12px 0 0; }
+.acct-side-links { display: flex; flex-direction: column; }
+.acct-side-links a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+  transition: color 0.2s;
+}
+.acct-side-links a:first-child { border-top: 0; padding-top: 2px; }
+.acct-side-links a:last-child { padding-bottom: 2px; }
+.acct-side-links a span { font-size: 11.5px; color: var(--faint); font-family: var(--mono); letter-spacing: 0.02em; }
+.acct-side-links a:hover { color: var(--teal); }
+.acct-side-links a:hover span { color: var(--teal); opacity: 0.75; }
+
+@media (max-width: 940px) {
+  .acct-grid { grid-template-columns: minmax(0, 460px); }
 }
 
 /* ---------- 11 成员页：分层名单 ---------- */

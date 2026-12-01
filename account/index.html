@@ -7,11 +7,11 @@
 <meta name="description" content="登录或注册白鹭洲社区账号。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=5f6eb472">
+<link rel="stylesheet" href="/assets/style.css?v=9fd4cb12">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://mc-heads.net">
 <link rel="dns-prefetch" href="https://minotar.net">
-<script src="/assets/backend-config.js?v=5f6eb472" defer></script>
+<script src="/assets/backend-config.js?v=9fd4cb12" defer></script>
 <script>document.documentElement.className += ' js';</script>
 
   <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
@@ -70,6 +70,7 @@
     <a href="/community/">社区</a>
     <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer">备货系统 ↗</a>
     <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer">贡献商店 ↗</a>
+    <a href="/account/">账号</a>
     <a href="/join/" class="drawer-cta">加入我们 →</a>
   </div>
 </header>
@@ -84,10 +85,32 @@
 
 <main class="section" style="padding-top:0">
   <div class="wrap">
-    <div class="acct" id="acct" data-reveal>
-      <div class="acct-card">
-        <p class="acct-hint">正在读取登录状态…</p>
+    <div class="acct-grid">
+      <div class="acct" id="acct" data-reveal>
+        <div class="acct-card">
+          <p class="acct-hint">正在读取登录状态…</p>
+        </div>
       </div>
+      <aside class="acct-side" data-reveal style="--d:120ms">
+        <div class="acct-side-card" id="acctGuide">
+          <div class="acct-side-kicker">JOIN · 怎么加入</div>
+          <ol class="acct-steps">
+            <li><b>注册账号</b><span>邮箱加密码就行，一分钟的事</span></li>
+            <li><b>兑换邀请码</b><span>没码的话，找群里要一个</span></li>
+            <li><b>成为成员</b><span>点赞、评论、投稿全都开放</span></li>
+          </ol>
+        </div>
+        <div class="acct-side-card">
+          <div class="acct-side-kicker">SHORTCUTS · 快捷入口</div>
+          <nav class="acct-side-links" aria-label="账号页快捷入口">
+            <a href="/community/">去社区<span>发动态、看帖子</span></a>
+            <a href="/works/">看成果<span>做过的工程按批排</span></a>
+            <a href="/machines/">机器坐标<span>公共设施在哪</span></a>
+            <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer">备货系统<span>litetrack ↗</span></a>
+            <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer">贡献商店<span>coin-admin ↗</span></a>
+          </nav>
+        </div>
+      </aside>
     </div>
   </div>
 </main>
@@ -115,10 +138,10 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=5f6eb472" defer></script>
-<script src="/assets/site-data.js?v=5f6eb472" defer></script>
-<script src="/assets/auth.js?v=5f6eb472" defer></script>
-<script src="/assets/upload.js?v=5f6eb472" defer></script>
-<script src="/account/account.js?v=5f6eb472" defer></script>
+<script src="/assets/app.js?v=9fd4cb12" defer></script>
+<script src="/assets/site-data.js?v=9fd4cb12" defer></script>
+<script src="/assets/auth.js?v=9fd4cb12" defer></script>
+<script src="/assets/upload.js?v=9fd4cb12" defer></script>
+<script src="/account/account.js?v=9fd4cb12" defer></script>
 </body>
 </html>

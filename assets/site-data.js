@@ -148,8 +148,10 @@
       if (!fn || !Array.isArray(items)) return;
       el.innerHTML = fn(items);
       if (!items.length) {
-        // 列表被清空时把整张卡片藏起来，别留空壳
-        (el.closest('.rail-card, .section, .grp') || el).hidden = true;
+        // 列表被清空时只藏最小的一块，别连坐：join 的报名须知清空过，
+        // closest('.section') 一度把四步和整张报名表都藏没了。
+        // 注意候选里不能放 .apply-card 这种「父容器」——notes 空了只会藏掉小字行自己。
+        (el.closest('.rail-card, .faq, .path') || el).hidden = true;
       } else {
         reveal(el);
       }
@@ -418,7 +420,7 @@
         <button class="act like" type="button" data-like="${esc(p.id)}" aria-pressed="false" aria-label="点赞">${ICON.heart}<b>${p.likes || 0}</b></button>
         <a class="act" href="${postHref(p)}#comments" aria-label="评论">${ICON.chat}<b>${p.comments || 0}</b></a>
         <button class="act" type="button" data-share="${esc(p.id)}" aria-label="分享">${ICON.share}<span>分享</span></button>
-        <span class="act view" title="浏览量">${ICON.eye}<b>${p.views || 0}</b></span>
+        <span class="act views" title="浏览量">${ICON.eye}<b>${p.views || 0}</b></span>
       </div>
     </article>`;
   };

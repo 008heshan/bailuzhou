@@ -855,19 +855,37 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 0.8; }
 .side-nav .nav-g:hover { color: var(--ink-2); background: none; }
 .side-nav .nav-g span { flex: 1; }
 .side-nav .nav-g em { font-size: 10px; letter-spacing: 0; }
-.nav-caret { flex: none; color: var(--muted); opacity: 0.8; transition: transform 0.18s; }
+.nav-caret { flex: none; color: var(--muted); opacity: 0.8; transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .side-nav .nav-g[aria-expanded="false"] .nav-caret { transform: rotate(-90deg); }
 
+/* 折叠动画：grid rows 从 1fr 收到 0fr，高度是真动画不是硬切；
+   内层 .nav-sub-in 负责 min-height:0 + overflow，内容才收得拢 */
 .nav-sub {
   display: grid;
-  gap: 2px;
+  grid-template-rows: 1fr;
   margin-left: 12px;
   padding-left: 8px;
   border-left: 1px solid var(--line);
+  transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+    opacity 0.26s ease, visibility 0s linear 0s;
+}
+.nav-sub-in {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+.nav-sub.is-folded {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.3, 1),
+    opacity 0.2s ease, visibility 0s linear 0.3s;
 }
 .side-nav .nav-sub button { font-size: 12.5px; padding: 6px 9px; }
 
-/* 窄屏：主类标题当分组标签，子项一行行摊开成胶囊 */
+/* 窄屏：主类标题当分组标签，子项一行行摊开成胶囊。
+   flex 布局吃不到 grid rows 动画，改成整块淡入淡出 + 轻位移。 */
 @media (max-width: 860px) {
   .side-nav { display: grid; gap: 10px; }
   .nav-group { margin-top: 0; gap: 4px; }
@@ -879,7 +897,18 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 0.8; }
     margin-left: 0;
     padding-left: 0;
     border-left: 0;
+    grid-template-rows: none;
+    transform-origin: top;
+    transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.2, 0.7, 0.3, 1), visibility 0s linear 0s;
   }
+  .nav-sub.is-folded {
+    grid-template-rows: none;
+    opacity: 0;
+    transform: translateY(-4px);
+    visibility: hidden;
+    transition: opacity 0.18s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .nav-sub-in { display: contents; }
   .side-nav .nav-sub button {
     padding: 6px 11px;
     background: var(--paper);

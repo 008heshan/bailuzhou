@@ -575,6 +575,45 @@
     }
   };
 
+  /* ---------- 右栏指引：按登录态换内容（静态兜底是游客版） ---------- */
+
+  const guideEl = document.getElementById('acctGuide');
+
+  const guideGuest = `
+    <div class="acct-side-kicker">JOIN · 怎么加入</div>
+    <ol class="acct-steps">
+      <li><b>注册账号</b><span>邮箱加密码就行，一分钟的事</span></li>
+      <li><b>兑换邀请码</b><span>没码的话，找群里要一个</span></li>
+      <li><b>成为成员</b><span>点赞、评论、投稿全都开放</span></li>
+    </ol>`;
+
+  const guidePending = `
+    <div class="acct-side-kicker">ALMOST · 就差一步</div>
+    <ol class="acct-steps">
+      <li><b>账号已就绪</b><span>注册这一步已经完成了</span></li>
+      <li><b>填一个邀请码</b><span>在左边那张卡里填，没码找群里要</span></li>
+      <li><b>马上能发言</b><span>点赞、评论、投稿全都开放</span></li>
+    </ol>`;
+
+  const guideMember = `
+    <div class="acct-side-kicker">MEMBER · 你的账号</div>
+    <ul class="acct-perks">
+      <li>点赞和评论，随便用</li>
+      <li>投稿先进审核队列，过了就上社区</li>
+      <li>头像和昵称随时能改</li>
+      <li>忘了密码可以用邮箱重置</li>
+    </ul>`;
+
+  const paintGuide = () => {
+    if (!guideEl) return;
+    const api = window.BZAuth;
+    if (api.configured === false) { guideEl.hidden = true; return; }
+    const st = api.state;
+    if (!st.session) guideEl.innerHTML = guideGuest;
+    else if (!api.isMember()) guideEl.innerHTML = guidePending;
+    else guideEl.innerHTML = guideMember;
+  };
+
   /* ---------- 渲染 ---------- */
 
   let pendingMsg = '';
@@ -615,6 +654,7 @@
     }
     pendingMsg = '';
     bind();
+    paintGuide();
   };
 
   if (!window.BZAuth) {
