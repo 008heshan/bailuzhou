@@ -454,6 +454,7 @@
   let currentKey = 'overview';
   let editingId = null;
   let cache = {};
+  let copySpyOff = null; // 文案页目录的滚动监听，离开那一屏时摘掉
   const COUNTS = {}; // key -> { total, pending }
 
   const statusbar = (() => {
@@ -597,6 +598,7 @@
     currentKey = key;
     editingId = null;
     markNav(key);
+    if (key !== 'settings' && copySpyOff) { copySpyOff(); copySpyOff = null; }
 
     if (key === 'overview') {
       $('#viewTitle').textContent = '概览';
@@ -1668,6 +1670,52 @@
     });
   };
 
+  /* 文案页顶部的目录：点一下跳过去，滚动时高亮当前那一组 */
+  function bindCopyNav() {
+    const nav = $('#copyNav');
+    if (!nav) return;
+
+    const chips = $$('[data-jump]', nav);
+    const secs = $$('#view section.copy-group[id]');
+    const navH = () => nav.getBoundingClientRect().height;
+    let lockUntil = 0; // 跳转途中先不让滚动监听改高亮，免得一路闪过去
+
+    nav.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-jump]');
+      if (!btn) return;
+      const sec = document.getElementById('copy-group-' + btn.dataset.jump);
+      if (!sec) return;
+      const top = sec.getBoundingClientRect().top + window.scrollY - navH() - 14;
+      chips.forEach((c) => c.classList.toggle('is-on', c === btn));
+      lockUntil = Date.now() + 700;
+      window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' });
+    });
+
+    // 换板块时先把上一次的滚动监听摘掉，别越积越多
+    if (copySpyOff) copySpyOff();
+
+    let ticking = false;
+    const spy = () => {
+      ticking = false;
+      if (!document.body.contains(nav)) return;
+      if (Date.now() < lockUntil) return;
+      const line = navH() + 24;
+      let active = secs[0];
+      secs.forEach((s) => { if (s.getBoundingClientRect().top <= line) active = s; });
+      if (!active) return;
+      chips.forEach((c) =>
+        c.classList.toggle('is-on', 'copy-group-' + c.dataset.jump === active.id));
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(spy);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    copySpyOff = () => window.removeEventListener('scroll', onScroll);
+    spy();
+  }
+
   function renderSettings() {
     $('#view').innerHTML = '<p class="muted">读取中…</p>';
     sb.from('settings').select('*').order('key').then(({ data, error }) => {
@@ -1682,19 +1730,29 @@
       const sections = SETTINGS_SCHEMA.map((g) => {
         const val = byKey[g.key];
         if (val === undefined) {
-          return `<section class="copy-group">
+          return `<section class="copy-group" id="copy-group-${esc(g.key)}">
             <h2>${esc(g.label)}</h2>
-            <p class="help">数据库里还没有「${esc(g.key)}」这一组。去 Supabase 跑一遍 supabase/copy.sql 就会出现。</p>
+            <p class="help">数据库里还没有「${esc(g.key)}」这一组，这一屏暂时没法编辑。在 Supabase 跑过 supabase/copy.sql 之后，点
+              <button type="button" class="copy-reload" data-reload>重新读取</button> 就会出现。</p>
           </section>`;
         }
         const body = g.fields.map((f) => copyField(f, g.key + '.' + f.k, val[f.k])).join('');
-        return `<section class="copy-group" data-group="${esc(g.key)}">
+        return `<section class="copy-group" id="copy-group-${esc(g.key)}" data-group="${esc(g.key)}">
           <h2>${esc(g.label)}<em>${esc(g.key)}</em>
             <button class="copy-pv" type="button" data-pv="${esc(g.key)}">预览</button>
           </h2>
           <div class="copy-grid">${body}</div>
         </section>`;
       }).join('');
+
+      // 顶部目录：十几组文案一屏放不下，给一条能跳、能定位的导航
+      const jumpNav = `<nav class="copy-nav" id="copyNav" aria-label="文案分组导航">
+        <span class="copy-nav-t">跳到</span>
+        <div class="copy-nav-list">
+          ${SETTINGS_SCHEMA.map((g) =>
+            `<button type="button" data-jump="${esc(g.key)}">${esc(g.label)}</button>`).join('')}
+        </div>
+      </nav>`;
 
       // 已经下线的文案组（页面上不再显示），别再当成「未收录」挂出来
       const RETIRED = ['community.daily', 'community.recruiting', 'community.hiring', 'community.ai', 'community.hot'];
@@ -1709,6 +1767,7 @@
 
       $('#view').innerHTML = `
         <form class="form" id="settingsForm">
+          ${jumpNav}
           ${sections}${orphan}
           <div class="form-actions sticky">
             <button class="btn-primary" type="submit">保存全部文案</button>
@@ -1717,6 +1776,11 @@
         </form>`;
 
       bindArrayEditors($('#view'));
+      bindCopyNav();
+
+      // 缺组时不用整页刷新：跑完 SQL 点一下「重新读取」
+      $$('[data-reload]', $('#view')).forEach((b) =>
+        b.addEventListener('click', () => renderSettings()));
 
       // 每组右上角的「预览」：把这一组现在填的值排成样张
       $$('[data-pv]', $('#view')).forEach((b) => b.addEventListener('click', () => {
@@ -2010,6 +2074,21 @@
   sb.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') panel('login');
   });
+
+  /* ---------- 侧栏底部的脚本版本 ----------
+     改完后台还在用旧脚本时，这一行会和线上对不上，先刷新再看 */
+
+  (() => {
+    const src = (document.currentScript && document.currentScript.src) || '';
+    const m = src.match(/[?&]v=([A-Za-z0-9]+)/);
+    const foot = $('.side-foot');
+    if (!m || !foot) return;
+    const tag = document.createElement('span');
+    tag.className = 'side-ver';
+    tag.textContent = 'v' + m[1];
+    tag.title = '这一页加载的脚本版本。刷新后台应该会变，没变就是还在用旧缓存。';
+    foot.appendChild(tag);
+  })();
 
   /* ---------- 启动 ---------- */
 

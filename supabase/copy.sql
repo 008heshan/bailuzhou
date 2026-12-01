@@ -239,5 +239,23 @@ insert into public.settings (key, value, note) values
   }'::jsonb, '成员页首屏、分组标题、人数写法与各分组说明')
 on conflict (key) do update set value = public.settings.value || excluded.value;
 
+-- ---------- 机器坐标页 / 成员页的群务选举段 ----------
+-- 这两组是后来加的页面。缺了它们，后台「站点文案」里会显示「没法编辑」。
+-- 用 do nothing：你要是已经在后台改过措辞，重跑这个文件不会覆盖。
+insert into public.settings (key, value, note) values
+  ('machines', '{
+    "kicker": "MACHINES",
+    "title": "机器坐标",
+    "lede": "常用的机器都在这儿。坐标点一下就能复制，粘到游戏里直接传送。",
+    "note": "机器是大家共用的，用完把箱子清一下，别把别人的东西揣走。"
+  }'::jsonb, '机器坐标页：首屏与提示'),
+  ('election', '{
+    "title": "群务选举",
+    "lede": "每个月重新选一次，谁在什么位置、负责什么，都写在这一段。",
+    "rule": "每月 1 日重新选举，名单当天更新。",
+    "empty": "每月 1 日换选，名单由管理员在后台「群务选举」里更新。"
+  }'::jsonb, '成员页 · 群务选举段落')
+on conflict (key) do nothing;
+
 -- ---------- 做完检查 ----------
 -- select key, jsonb_object_keys(value) from public.settings order by key;

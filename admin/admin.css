@@ -264,6 +264,15 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.8; }
 }
 .side-foot .link:hover { color: var(--red); }
 
+/* 脚本版本号：内容对不上时，先看这里是不是旧的 */
+.side-ver {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  opacity: 0.75;
+}
+
 .main { padding: 30px 36px 70px; min-width: 0; }
 
 .topbar {
@@ -1049,6 +1058,77 @@ textarea.mono { font-family: var(--mono); font-size: 12px; line-height: 1.8; }
   border-color: rgba(31, 111, 107, 0.28);
   background: rgba(31, 111, 107, 0.06);
 }
+
+/* ---------- 文案页顶部的分组目录 ----------
+   十几组文案一屏放不下，这条吸在顶上，点一下就跳过去 */
+.copy-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  margin: -6px 0 18px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.copy-nav-t {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+  padding-top: 7px;
+}
+.copy-nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.copy-nav-list button {
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 3px 11px;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s, background 0.16s;
+}
+.copy-nav-list button:hover { color: var(--teal); border-color: rgba(31, 111, 107, 0.32); }
+.copy-nav-list button.is-on {
+  color: var(--teal);
+  border-color: rgba(31, 111, 107, 0.34);
+  background: rgba(31, 111, 107, 0.07);
+}
+
+/* 窄屏上目录收成一行横滑，别把吸顶条撑成三行 */
+@media (max-width: 860px) {
+  .copy-nav-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .copy-nav-list::-webkit-scrollbar { display: none; }
+  .copy-nav-list button { flex: none; }
+}
+
+/* 缺组提示里的「重新读取」 */
+.copy-reload {
+  font: inherit;
+  color: var(--teal);
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(31, 111, 107, 0.4);
+}
+.copy-reload:hover { border-bottom-style: solid; }
 
 /* ---------- 前台预览弹层 ---------- */
 .pv-modal {
