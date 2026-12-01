@@ -83,6 +83,13 @@
       const a = rows[0];
 
       document.title = a.title + ' · 白鹭洲';
+      const setMeta = (sel, val) => {
+        const el = document.querySelector(sel);
+        if (el && val) el.setAttribute('content', val);
+      };
+      setMeta('meta[property="og:title"]', a.title + ' · 白鹭洲');
+      setMeta('meta[property="og:description"]', a.excerpt || '白鹭洲的一篇文章。');
+      setMeta('meta[name="description"]', a.excerpt || '白鹭洲的一篇文章。');
       $('#kicker').textContent = 'JOURNAL · ' + (LABEL[a.kind] || '随笔');
       $('#title').textContent = a.title;
 

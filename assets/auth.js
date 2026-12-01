@@ -1,18 +1,32 @@
 /* ============================================================
    白鹭洲 · 账号
-   登录 / 注册 / 兑换邀请码 / 当前用户
-   SDK 按需加载，只在这一页和需要写数据的页面才拉。
+   登录 / 注册 / 兑换邀请码 / 重置密码 / 当前用户
+
+   SDK 按需加载：以前一进页面就拉那 100KB，匿名读者白下。
+   现在只有「本地有登录痕迹」或者「真的要写数据」时才去拿。
    ============================================================ */
 (() => {
   'use strict';
 
   const cfg = window.BAILUZHOU_BACKEND || {};
   if (!cfg.url || !cfg.anonKey) {
-    window.BZAuth = { ready: Promise.resolve(null), unavailable: true };
+    window.BZAuth = {
+      ready: Promise.resolve(null),
+      configured: false,
+      unavailable: true,
+      state: { client: null, session: null, profile: null },
+      isLoggedIn: () => false,
+      isMember: () => false,
+      onChange() {},
+    };
     return;
   }
 
+  const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+
   let clientPromise = null;
+  let authBound = false;
+  let hydrated = false;
 
   const getClient = () => {
     if (clientPromise) return clientPromise;
@@ -30,12 +44,23 @@
       };
       if (window.supabase) return make();
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      s.src = SDK;
       s.onload = make;
       s.onerror = () => reject(new Error('sdk-load-failed'));
       document.head.appendChild(s);
     });
     return clientPromise;
+  };
+
+  /* 本地有没有登录痕迹。supabase 把会话存在 sb-<ref>-auth-token 里，
+     没有这个键就说明是匿名读者，那就先别下载 SDK。 */
+  const hasSessionHint = () => {
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        if (/^sb-.*-auth-token$/.test(localStorage.key(i) || '')) return true;
+      }
+    } catch (e) { /* 隐私模式取不到 localStorage */ }
+    return false;
   };
 
   const listeners = [];
@@ -57,7 +82,7 @@
     }
     const { data, error } = await state.client
       .from('profiles')
-      .select('id, nickname, invited')
+      .select('id, nickname, invited, avatar_url')
       .eq('id', state.session.user.id)
       .maybeSingle();
     state.profile = error ? null : data;
@@ -72,13 +97,30 @@
     return state;
   };
 
-  const ready = (async () => {
-    try {
+  /* 真正要干事的时候才把 SDK 拉起来 */
+  async function ensureClient() {
+    if (!state.client) {
       state.client = await getClient();
-      state.client.auth.onAuthStateChange(() => {
-        setTimeout(refresh, 0);
-      });
-      return await refresh();
+      if (!authBound) {
+        authBound = true;
+        state.client.auth.onAuthStateChange(() => {
+          setTimeout(refresh, 0);
+        });
+      }
+    }
+    if (!hydrated) {
+      hydrated = true;
+      await refresh();
+    }
+    return state.client;
+  }
+
+  const ready = (async () => {
+    // 有登录痕迹（老用户）才预热；匿名读者到此为止，不下载 SDK
+    if (!hasSessionHint()) return state;
+    try {
+      await ensureClient();
+      return state;
     } catch (e) {
       return null;
     }
@@ -86,13 +128,15 @@
 
   window.BZAuth = {
     ready,
+    configured: true,
+    ensure: ensureClient,
     get state() { return state; },
     isLoggedIn: () => !!state.session,
     isMember: () => !!(state.profile && state.profile.invited),
     onChange(fn) { listeners.push(fn); if (state.client) fn(state); },
 
     async login(email, password) {
-      await ready;
+      await ensureClient();
       const { error } = await state.client.auth.signInWithPassword({ email, password });
       if (error) throw new Error(friendly(error.message));
       await refresh();
@@ -100,7 +144,7 @@
     },
 
     async signup(email, password, nickname) {
-      await ready;
+      await ensureClient();
       const { error } = await state.client.auth.signUp({
         email,
         password,
@@ -118,7 +162,7 @@
     },
 
     async redeem(code) {
-      await ready;
+      await ensureClient();
       const { data, error } = await state.client.rpc('redeem_invite', { p_code: code.trim() });
       if (error) throw new Error(friendly(error.message));
       if (!data) throw new Error('邀请码不对，或者已经用完了。');
@@ -131,10 +175,62 @@
     },
 
     async logout() {
-      await ready;
+      await ensureClient();
       await state.client.auth.signOut();
       await refresh();
     },
+
+    /* 忘记密码：发一封带重置链接的邮件，链接回到 /account/?reset=1 */
+    async resetPassword(email) {
+      await ensureClient();
+      const redirectTo = location.origin + '/account/?reset=1';
+      const { error } = await state.client.auth.resetPasswordForEmail(String(email).trim(), { redirectTo });
+      if (error) throw new Error(friendly(error.message));
+      return true;
+    },
+
+    /* 重置链接回来 / 登录后主动改，都走这个 */
+    async updatePassword(pwd) {
+      await ensureClient();
+      const { error } = await state.client.auth.updateUser({ password: String(pwd) });
+      if (error) throw new Error(friendly(error.message));
+      await refresh();
+      return true;
+    },
+
+    /* 改昵称 / 换头像。profiles 的 RLS 只允许本人改自己那一行 */
+    async updateProfile(patch) {
+      await ensureClient();
+      if (!state.session) throw new Error('还没登录。');
+      const clean = {};
+      if (patch.nickname !== undefined) {
+        const n = String(patch.nickname).trim();
+        if (!n) throw new Error('昵称不能空着。');
+        if (n.length > 16) throw new Error('昵称最多 16 个字。');
+        clean.nickname = n;
+      }
+      if (patch.avatar_url !== undefined) {
+        clean.avatar_url = String(patch.avatar_url || '').trim() || null;
+      }
+      if (!Object.keys(clean).length) return state.profile;
+
+      const { error } = await state.client
+        .from('profiles').update(clean).eq('id', state.session.user.id);
+      if (error) throw new Error(friendlyProfile(error.message));
+      await loadProfile();
+      emit();
+      return state.profile;
+    },
+  };
+
+  /* 数据库那边还没跑 phase3.sql 的话，报错是英文的 column 不存在 */
+  const friendlyProfile = (m) => {
+    const s = String(m || '');
+    if (/avatar_url/i.test(s) && /column|schema/i.test(s)) {
+      return '数据库还差一个字段：去 Supabase 跑一遍 supabase/phase3.sql。';
+    }
+    if (/row-level security|permission denied/i.test(s)) return '没有权限改这份资料，重新登录再试。';
+    return s;
   };
 
   const friendly = (m) => {
@@ -144,6 +240,8 @@
     if (/Email not confirmed/i.test(s)) return '邮箱还没验证，先去邮箱点确认链接。';
     if (/rate limit/i.test(s)) return '邮件发送太频繁，稍等一会儿再试。';
     if (/Password should be at least/i.test(s)) return '密码太短，至少要 6 位。';
+    if (/different from the old|same password/i.test(s)) return '新密码不能和旧的一样。';
+    if (/Auth session missing|session.*not found/i.test(s)) return '重置链接过期了，重新发一封。';
     return s;
   };
 })();

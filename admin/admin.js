@@ -51,6 +51,15 @@
     { v: 'land', l: '景观' },
     { v: 'event', l: '活动' },
   ];
+  const OPT_APP_STATUS = [
+    { v: 'open', l: '待处理' },
+    { v: 'doing', l: '沟通中' },
+    { v: 'done', l: '已处理' },
+  ];
+  const OPT_COMMENT_STATUS = [
+    { v: 'visible', l: '正常' },
+    { v: 'hidden', l: '已隐藏' },
+  ];
 
   /* ---------- 板块配置 ---------- */
 
@@ -60,11 +69,12 @@
       label: '社区帖子',
       table: 'posts',
       titleField: 'title',
+      preview: 'post',
       desc: '社区页「动态」里的卡片。成员投稿进来是待审核，在概览或这里点状态通过。',
       order: { col: 'created_at', asc: false },
       fields: [
         { k: 'title', label: '标题', type: 'text', span: 2, required: true },
-        { k: 'body', label: '正文', type: 'textarea', span: 2, rows: 6 },
+        { k: 'body', label: '正文', type: 'markdown', span: 2, rows: 10, help: '右边是实时预览。图片可以直接拖进来、粘贴，或者点工具条上的「图片」。' },
         { k: 'author_name', label: '作者', type: 'text', placeholder: '成员 A' },
         { k: 'author_group', label: '分组', type: 'text', placeholder: '设计组' },
         { k: 'category', label: '分类', type: 'select', options: OPT_POST_CAT },
@@ -78,6 +88,7 @@
       label: '文章',
       table: 'articles',
       titleField: 'title',
+      preview: 'article',
       desc: '社区页「文章」里的长内容，原来博客那批。',
       order: { col: 'published_on', asc: false },
       fields: [
@@ -99,7 +110,10 @@
       label: '成员',
       table: 'members',
       titleField: 'name',
-      desc: '成员页的卡片。按「分组」落到对应的那一段，排序数字越小越靠前。',
+      preview: 'member',
+      groupBy: 'section',
+      groupOptions: OPT_SECTION,
+      desc: '成员页的卡片。列表按「分组」分开排，段内排序数字越小越靠前。',
       order: { col: 'sort', asc: true },
       fields: [
         { k: 'section', label: '分组', type: 'select', options: OPT_SECTION },
@@ -120,6 +134,7 @@
       label: '成果',
       table: 'works',
       titleField: 'title',
+      preview: 'work',
       desc: '成果页的工程条目。',
       order: { col: 'sort', asc: true },
       fields: [
@@ -139,6 +154,7 @@
       label: '活动',
       table: 'events',
       titleField: 'title',
+      preview: 'event',
       desc: '活动页的列表。',
       order: { col: 'sort', asc: true },
       fields: [
@@ -155,14 +171,52 @@
       label: '历史',
       table: 'history_items',
       titleField: 'title',
-      desc: '历史页的时间线。',
+      preview: 'history',
+      desc: '历史页的时间线。加了图之后，前台点图会铺满整屏看。',
       order: { col: 'sort', asc: true },
       fields: [
         { k: 'year', label: '年份', type: 'text', required: true, placeholder: '2024' },
         { k: 'title', label: '标题', type: 'text', required: true },
         { k: 'description', label: '说明', type: 'textarea', span: 2, rows: 4 },
+        { k: 'image_url', label: '配图', type: 'image', span: 2, placeholder: '留空就是纯文字条目', help: '建议横图。前台会先显示缩略图，点开是全屏观览。' },
         { k: 'sort', label: '排序', type: 'number' },
         { k: 'status', label: '状态', type: 'select', options: OPT_STATUS },
+      ],
+    },
+    {
+      key: 'comments',
+      label: '评论',
+      table: 'comments',
+      titleField: 'author_name',
+      noCreate: true,
+      pendingStatus: '__none',
+      desc: '帖子下面的评论。拿不准就先「隐藏」，帖子上立刻不显示，随时能改回正常；确定是垃圾就直接删。',
+      order: { col: 'created_at', asc: false },
+      rowSub: (r) => r.body,
+      rowLink: (r) => (r.post_id ? '/p/?id=' + r.post_id + '#comments' : ''),
+      linkText: '看原帖',
+      fields: [
+        { k: 'author_name', label: '评论人', type: 'text' },
+        { k: 'status', label: '状态', type: 'select', options: OPT_COMMENT_STATUS },
+        { k: 'body', label: '内容', type: 'textarea', span: 2, rows: 5, required: true },
+        { k: 'post_id', label: '所属帖子 ID', type: 'readonly', span: 2, help: '只是给你对照用，改不了。要看上下文点列表里的「看原帖」。' },
+      ],
+    },
+    {
+      key: 'applications',
+      label: '加入报名',
+      table: 'applications',
+      titleField: 'name',
+      pendingStatus: 'open',
+      desc: '加入页报名表收上来的东西。处理完把状态改成「已处理」，人还在表里留着。',
+      order: { col: 'created_at', asc: false },
+      fields: [
+        { k: 'name', label: '称呼', type: 'text', required: true },
+        { k: 'mc_id', label: '正版 ID', type: 'text' },
+        { k: 'contact', label: '联系方式', type: 'text', span: 2 },
+        { k: 'about', label: '想做什么 / 自我介绍', type: 'textarea', span: 2, rows: 5 },
+        { k: 'status', label: '状态', type: 'select', options: OPT_APP_STATUS },
+        { k: 'note', label: '内部备注', type: 'textarea', span: 2, rows: 3, placeholder: '聊到哪一步、适合什么活，只有后台能看到' },
       ],
     },
   ];
@@ -258,10 +312,9 @@
         { k: 'apply', label: '报名卡', type: 'group', fields: [
           { k: 'label', label: '眉题', type: 'text' },
           { k: 'title', label: '标题', type: 'text' },
-          { k: 'desc', label: '说明', type: 'area' },
-          { k: 'btn', label: '按钮文字', type: 'text' },
-          { k: 'href', label: '按钮链接', type: 'text' },
-          { k: 'meta', label: '备注（一行一条）', type: 'lines' },
+          { k: 'form_desc', label: '报名表上方那段话', type: 'area' },
+          { k: 'href', label: '群链接（可选，填了才显示「直接进群」）', type: 'text' },
+          { k: 'notes', label: '底部三行备注', type: 'lines' },
         ] },
         { k: 'faq_title', label: 'FAQ 标题', type: 'text' },
         { k: 'faq', label: '常见问题', type: 'list', item: [
@@ -277,37 +330,7 @@
         { k: 'lede', label: '副题', type: 'area' },
         { k: 'mine_note', label: '左栏「我的社区」提示', type: 'area' },
         { k: 'feed_hint', label: '左栏动态占位', type: 'text' },
-        { k: 'daily', label: '今日小事', type: 'group', fields: [
-          { k: 'label', label: '卡片标题', type: 'text' },
-          { k: 'name', label: '这件事', type: 'area' },
-          { k: 'left', label: '左下角（进度文字）', type: 'text' },
-          { k: 'right', label: '右下角（剩余时间）', type: 'text' },
-          { k: 'progress', label: '进度（0–100 的数字）', type: 'text' },
-        ] },
-        { k: 'recruiting', label: '正在征集', type: 'group', fields: [
-          { k: 'label', label: '卡片标题', type: 'text' },
-          { k: 'items', label: '征集条目', type: 'list', item: [
-            { k: 'title', label: '标题', wide: true },
-            { k: 'meta', label: '截止 / 时间' }, { k: 'people', label: '参与情况' },
-          ] },
-        ] },
-        { k: 'hiring', label: '正在找人', type: 'group', fields: [
-          { k: 'label', label: '卡片标题', type: 'text' },
-          { k: 'items', label: '岗位条目', type: 'list', item: [
-            { k: 'group', label: '组名' }, { k: 'note', label: '要求' }, { k: 'count', label: '缺几人' },
-          ] },
-          { k: 'link', label: '底部链接文字', type: 'text' },
-        ] },
-        { k: 'ai', label: 'AI 伙伴卡片', type: 'group', fields: [
-          { k: 'label', label: '卡片标题', type: 'text' },
-          { k: 'name', label: '名字', type: 'text' },
-          { k: 'desc', label: '一句话介绍', type: 'text' },
-        ] },
-        { k: 'hot', label: '今日热议', type: 'group', fields: [
-          { k: 'label', label: '卡片标题', type: 'text' },
-          { k: 'text', label: '话题', type: 'text' },
-          { k: 'meta', label: '备注', type: 'text' },
-        ] },
+        { k: 'feed_empty', label: '筛选后没内容时那句话', type: 'text' },
         { k: 'contrib', label: '投稿引导', type: 'group', fields: [
           { k: 'title', label: '标题', type: 'text' },
           { k: 'desc', label: '说明', type: 'area' },
@@ -467,6 +490,7 @@
       `<button type="button" data-key="overview">概览</button>`,
       ...COLLECTIONS.map((c) =>
         `<button type="button" data-key="${c.key}">${esc(c.label)}<em data-count="${c.key}"></em></button>`),
+      `<button type="button" data-key="media">媒体文件</button>`,
       `<button type="button" data-key="settings">站点文案</button>`,
     ];
     $('#sideNav').innerHTML = btns.join('');
@@ -488,9 +512,10 @@
   async function loadCounts() {
     await Promise.all(
       COLLECTIONS.map(async (c) => {
+        const pendStatus = c.pendingStatus || 'pending';
         const [total, pend] = await Promise.all([
           sb.from(c.table).select('*', { count: 'exact', head: true }),
-          sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+          sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', pendStatus),
         ]);
         COUNTS[c.key] = {
           total: total.count == null ? 0 : total.count,
@@ -507,7 +532,7 @@
       if (!el) return;
       const { total, pending } = COUNTS[c.key] || { total: 0, pending: 0 };
       if (pending > 0) {
-        el.textContent = `${pending} 待审`;
+        el.textContent = `${pending} ${c.pendingStatus === 'open' ? '待处理' : '待审'}`;
         el.classList.add('warn');
       } else {
         el.textContent = total ? String(total) : '';
@@ -531,12 +556,20 @@
       return;
     }
 
+    if (key === 'media') {
+      $('#viewTitle').textContent = '媒体文件';
+      $('#viewSub').textContent = '图都放在 Supabase 的 media 桶里。这一屏告诉你哪些图已经没人引用了。';
+      $('#newBtn').hidden = true;
+      await renderMedia();
+      return;
+    }
+
     const c = collOf(key);
     $('#viewTitle').textContent = key === 'settings' ? '站点文案' : c.label;
     $('#viewSub').textContent = key === 'settings'
       ? '全站页面上那些字都在这里改。存了之后刷新前台就能看到。'
       : (c.desc || '');
-    $('#newBtn').hidden = key === 'settings';
+    $('#newBtn').hidden = key === 'settings' || !!c.noCreate;
     if (key === 'settings') {
       renderSettings();
     } else {
@@ -555,19 +588,23 @@
       return `<button class="dash-card" type="button" data-open="${c.key}">
         <span class="dc-num">${total}</span>
         <span class="dc-label">${esc(c.label)}</span>
-        ${pending > 0 ? `<span class="dc-pend">${pending} 待审</span>` : ''}
+        ${pending > 0 ? `<span class="dc-pend">${pending} ${c.pendingStatus === 'open' ? '待处理' : '待审'}</span>` : ''}
       </button>`;
     }).join('');
 
     // 待审核队列：社区帖子 + 文章
-    const [pp, ap] = await Promise.all([
+    const [pp, ap, jp] = await Promise.all([
       sb.from('posts').select('id,title,author_name,created_at').eq('status', 'pending').order('created_at', { ascending: true }),
       sb.from('articles').select('id,title,author_name,created_at').eq('status', 'pending').order('created_at', { ascending: true }),
+      // 报名表是三期才加的，没建表时静默跳过
+      sb.from('applications').select('id,name,contact,mc_id,about,created_at')
+        .eq('status', 'open').order('created_at', { ascending: true }),
     ]);
     const queue = [
       ...(pp.data || []).map((r) => ({ ...r, table: 'posts', label: '社区帖子' })),
       ...(ap.data || []).map((r) => ({ ...r, table: 'articles', label: '文章' })),
     ];
+    const apps = (jp && jp.data) || [];
 
     const queueHtml = queue.length
       ? queue.map((r) => `<div class="review-row" data-id="${r.id}">
@@ -583,12 +620,30 @@
         </div>`).join('')
       : `<div class="review-empty">没有要审的稿子，天下太平。</div>`;
 
+    const appsHtml = apps.length
+      ? apps.map((r) => `<div class="review-row app-row" data-id="${r.id}">
+          <div class="t">
+            <b>${esc(r.name || '（没填名字）')}</b>
+            <small>${esc([r.mc_id, r.contact].filter(Boolean).join(' · ') || '没留联系方式')}${r.created_at ? ' · ' + r.created_at.slice(0, 10) : ''}</small>
+            ${r.about ? `<span class="app-about">${esc(String(r.about).slice(0, 90))}</span>` : ''}
+          </div>
+          <div class="ops">
+            <button data-app-edit="${r.id}" type="button">看看</button>
+            <button class="ok" data-app-done="${r.id}" type="button">已处理</button>
+          </div>
+        </div>`).join('')
+      : `<div class="review-empty">还没有新报名。报名表在「加入」页最下面。</div>`;
+
     $('#view').innerHTML = `
       <div class="dash">
         <div class="dash-cards">${cards}</div>
         <section class="dash-box">
           <div class="dash-head"><h2>待审核</h2><span class="dash-sub">成员投稿都在这里排队，通过后前台立即可见</span></div>
           <div class="review-list">${queueHtml}</div>
+        </section>
+        <section class="dash-box">
+          <div class="dash-head"><h2>新的报名</h2><span class="dash-sub">加入页交上来的。处理完点「已处理」，记录还留着</span></div>
+          <div class="review-list">${appsHtml}</div>
         </section>
         <section class="dash-box">
           <div class="dash-head"><h2>页面上的字</h2><span class="dash-sub">首页、关于、社区页这些文案在「站点文案」里改</span></div>
@@ -598,6 +653,25 @@
 
     $$('[data-open]', $('#view')).forEach((b) =>
       b.addEventListener('click', () => open(b.dataset.open)));
+
+    // 报名：点「看看」直接进编辑页，点「已处理」把状态改掉
+    $$('[data-app-edit]', $('#view')).forEach((b) =>
+      b.addEventListener('click', () => {
+        const row = apps.find((r) => r.id === b.dataset.appEdit);
+        const c = collOf('applications');
+        if (c && row) { currentKey = 'applications'; markNav('applications'); renderForm(c, row); }
+        else open('applications');
+      }));
+
+    $$('[data-app-done]', $('#view')).forEach((b) =>
+      b.addEventListener('click', async () => {
+        const { error: e2 } = await sb.from('applications')
+          .update({ status: 'done' }).eq('id', b.dataset.appDone);
+        if (e2) return statusbar('没改成：' + e2.message);
+        statusbar('已标记为处理完');
+        loadCounts();
+        renderOverview();
+      }));
 
     $$('[data-review]', $('#view')).forEach((b) =>
       b.addEventListener('click', async () => {
@@ -624,8 +698,40 @@
     published: ['已发布', 'on'],
     pending: ['待审核', 'pend'],
     draft: ['草稿', ''],
+    open: ['待处理', 'pend'],
+    doing: ['沟通中', 'on'],
+    done: ['已处理', ''],
+    visible: ['正常', 'on'],
+    hidden: ['已隐藏', 'pend'],
   };
-  const NEXT_STATUS = { pending: 'published', published: 'draft', draft: 'pending' };
+  const NEXT_STATUS = {
+    pending: 'published', published: 'draft', draft: 'pending',
+    open: 'doing', doing: 'done', done: 'open',
+    visible: 'hidden', hidden: 'visible',
+  };
+
+  /* 一行一条；分组列表和普通列表共用 */
+  const rowHtml = (c, row) => {
+    const title = row[c.titleField] || '（未命名）';
+    const sub = (c.rowSub ? c.rowSub(row) : '') || row.excerpt || row.description || row.note || row.body || row.about || '';
+    const when = row.updated_at ? row.updated_at.slice(0, 10) : (row.created_at || '').slice(0, 10);
+    const [label, cls] = STATUS_LABEL[row.status] || STATUS_LABEL.draft;
+    const toggle = NEXT_STATUS[row.status]
+      ? `<button class="pill ${cls}" data-toggle="${row.id}" type="button"
+          title="点一下换一个状态">${label}</button>`
+      : `<span class="pill ${cls} is-static">${label}</span>`;
+    const link = c.rowLink ? c.rowLink(row) : '';
+    return `<div class="row" data-id="${row.id}">
+        <div class="t"><b>${esc(title)}</b><small>${esc(String(sub).slice(0, 70))}</small></div>
+        ${toggle}
+        <span class="when">${esc(when)}</span>
+        <div class="ops">
+          ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(c.linkText || '打开')}</a>` : ''}
+          <button data-edit="${row.id}" type="button">编辑</button>
+          <button class="del" data-del="${row.id}" type="button">删除</button>
+        </div>
+      </div>`;
+  };
 
   async function renderList(c) {
     $('#view').innerHTML = '<p class="muted">读取中…</p>';
@@ -643,52 +749,74 @@
     }
 
     if (!data.length) {
-      $('#view').innerHTML = `<div class="empty">还没有内容。点右上角「＋ 新建」写第一条。</div>`;
+      $('#view').innerHTML = `<div class="empty">${c.noCreate
+        ? '这里还什么都没有。'
+        : '还没有内容。点右上角「＋ 新建」写第一条。'}</div>`;
       return;
     }
 
-    const rows = data.map((row) => {
-      const title = row[c.titleField] || '（未命名）';
-      const sub = row.excerpt || row.description || row.note || row.body || '';
-      const when = row.updated_at ? row.updated_at.slice(0, 10) : '';
-      const [label, cls] = STATUS_LABEL[row.status] || STATUS_LABEL.draft;
-      return `<div class="row" data-id="${row.id}">
-        <div class="t"><b>${esc(title)}</b><small>${esc(String(sub).slice(0, 70))}</small></div>
-        <button class="pill ${cls}" data-toggle="${row.id}" type="button"
-          title="点击切换：待审核 → 已发布 → 草稿">${label}</button>
-        <span class="when">${esc(when)}</span>
-        <div class="ops">
-          <button data-edit="${row.id}" type="button">编辑</button>
-          <button class="del" data-del="${row.id}" type="button">删除</button>
-        </div>
-      </div>`;
-    }).join('');
+    if (c.groupBy) {
+      const opts = c.groupOptions || [];
+      const known = new Set(opts.map((o) => o.v));
+      const blocks = opts
+        .map((o) => ({ o, rows: data.filter((r) => (r[c.groupBy] || '') === o.v) }))
+        .filter((g) => g.rows.length)
+        .map((g) => `<section class="grp-block">
+            <div class="rg-head">
+              <h3>${esc(g.o.l)}</h3>
+              <span class="rg-count">${g.rows.length} 条</span>
+              <button class="rg-add" type="button" data-add-grp="${esc(g.o.v)}">＋ 加到这里</button>
+            </div>
+            <div class="rows">${g.rows.map((r) => rowHtml(c, r)).join('')}</div>
+          </section>`);
 
-    $('#view').innerHTML = `<div class="rows">${rows}</div>`;
+      // 分组值对不上任何一段的老数据，单独捞出来，别让它凭空消失
+      const rest = data.filter((r) => !known.has(r[c.groupBy] || ''));
+      if (rest.length) {
+        blocks.push(`<section class="grp-block is-orphan">
+            <div class="rg-head">
+              <h3>分组值不认识</h3>
+              <span class="rg-count">${rest.length} 条</span>
+              <span class="rg-tip">${esc(c.groupBy)} 不是 ${opts.map((o) => o.v).join(' / ')}</span>
+            </div>
+            <div class="rows">${rest.map((r) => rowHtml(c, r)).join('')}</div>
+          </section>`);
+      }
+      $('#view').innerHTML = blocks.join('');
+    } else {
+      $('#view').innerHTML = `<div class="rows">${data.map((r) => rowHtml(c, r)).join('')}</div>`;
+    }
+
+    const find = (id) => data.find((r) => r.id === id);
 
     $$('[data-edit]', $('#view')).forEach((b) => b.addEventListener('click', () => {
-      const row = data.find((r) => r.id === b.dataset.edit);
+      const row = find(b.dataset.edit);
       if (row) renderForm(c, row);
     }));
 
+    $$('[data-add-grp]', $('#view')).forEach((b) => b.addEventListener('click', () => {
+      renderForm(c, { ...NEW_DEFAULTS, [c.groupBy]: b.dataset.addGrp });
+    }));
+
     $$('[data-del]', $('#view')).forEach((b) => b.addEventListener('click', async () => {
-      const row = data.find((r) => r.id === b.dataset.del);
+      const row = find(b.dataset.del);
       if (!row) return;
       if (!confirm(`删除「${row[c.titleField] || '这一条'}」？删了不能恢复。`)) return;
-      const { error } = await sb.from(c.table).delete().eq('id', row.id);
-      if (error) return statusbar('删除失败：' + error.message);
+      const { error: e2 } = await sb.from(c.table).delete().eq('id', row.id);
+      if (e2) return statusbar('删除失败：' + e2.message);
       statusbar('已删除');
       loadCounts();
       renderList(c);
     }));
 
     $$('[data-toggle]', $('#view')).forEach((b) => b.addEventListener('click', async () => {
-      const row = data.find((r) => r.id === b.dataset.toggle);
+      const row = find(b.dataset.toggle);
       if (!row) return;
       const next = NEXT_STATUS[row.status] || 'published';
-      const { error } = await sb.from(c.table).update({ status: next }).eq('id', row.id);
-      if (error) return statusbar('改不动：' + error.message);
-      statusbar(next === 'published' ? '已发布，前台可见' : next === 'pending' ? '已转待审核' : '已存为草稿');
+      const { error: e2 } = await sb.from(c.table).update({ status: next }).eq('id', row.id);
+      if (e2) return statusbar('改不动：' + e2.message);
+      const lbl = (STATUS_LABEL[next] || ['已更新'])[0];
+      statusbar(next === 'published' ? '已发布，前台可见' : '已改为「' + lbl + '」');
       loadCounts();
       renderList(c);
     }));
@@ -759,6 +887,184 @@
     closeList();
     return out.join('');
   };
+
+  /* ---------- 前台预览 ----------
+     点「预览」把表单里当下的内容（哪怕还没保存）按前台的样子渲染出来。
+     iframe 里挂的是站点自己的 style.css，所以看到的就是真的排版。 */
+
+  const PV_CAT = { daily: '日常', build: '建筑', land: '景观', explore: '探索', create: '创作' };
+  const PV_WORK = { build: '建筑', land: '景观', event: '活动' };
+  const PV_KIND = { notice: '公告', retro: '复盘', method: '方法', note: '随笔' };
+
+  const pvInitial = (name) => esc((String(name || '成').trim().charAt(0)) || '·');
+
+  const pvAva = (initial, url) => (url
+    ? '<img src="' + esc(url) + '" alt="">'
+    : esc(initial || '·'));
+
+  const pvPost = (d) => '<article class="topic' + (d.pinned ? ' is-pinned' : '') + '">'
+    + '<div class="topic-head">'
+    + '<span class="avatar has-skin">' + pvAva(pvInitial(d.author_name), d.avatar_url) + '</span>'
+    + '<div class="who">' + esc(d.author_name || '匿名') + '<small>' + esc(d.author_group || '') + '</small></div>'
+    + (d.pinned ? '<span class="tag-pin">置顶</span>' : '')
+    + '<span class="when">刚刚</span>'
+    + '</div>'
+    + '<a class="topic-open" href="#" onclick="return false">'
+    + '<h2>' + esc(d.title || '（无标题）') + '</h2>'
+    + (d.body ? '<p>' + esc(String(d.body).replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[*#>]/g, ' ').slice(0, 150)) + '</p>' : '')
+    + (d.cover_url ? '<div class="topic-img"><img src="' + esc(d.cover_url) + '" alt=""></div>' : '')
+    + '</a>'
+    + '<div class="topic-actions">'
+    + '<button class="act like" type="button">' + PV_ICON.heart + '<b>0</b></button>'
+    + '<a class="act" href="#" onclick="return false">' + PV_ICON.chat + '<b>0</b></a>'
+    + '<button class="act" type="button">' + PV_ICON.share + '<span>分享</span></button>'
+    + '<span class="act view">' + PV_ICON.eye + '<b>0</b></span>'
+    + '</div></article>';
+
+  const pvArticle = (d) => '<div class="post-head">'
+    + '<div class="wrap">'
+    + '<div class="kicker">JOURNAL · ' + esc(PV_KIND[d.kind] || '随笔') + '</div>'
+    + '<h1>' + esc(d.title || '（无标题）') + '</h1>'
+    + '<div class="post-meta">'
+    + '<span>' + esc(d.published_on || new Date().toISOString().slice(0, 10)) + '</span>'
+    + '<span>' + esc([d.author_group, d.author_name].filter(Boolean).join(' · ') || '未署名') + '</span>'
+    + (d.read_minutes ? '<span>' + esc(d.read_minutes) + ' 分钟</span>' : '')
+    + '</div></div></div>'
+    + '<div class="wrap"><article class="post-body">' + md(d.body || '') + '</article></div>';
+
+  const pvMember = (d) => '<article class="member">'
+    + '<div class="avatar has-skin">' + pvAva(d.initial || pvInitial(d.name), d.avatar_url) + '</div>'
+    + '<h3>' + esc(d.name || '名字') + '</h3>'
+    + '<div class="m-role">' + esc(d.group_name || '') + '</div>'
+    + '<p>' + esc(d.note || '') + '</p>'
+    + '<div class="since">' + (d.since ? '加入 ' + esc(d.since) : '') + '</div>'
+    + '</article>';
+
+  const pvCore = (d, lead) => {
+    const tags = String(d.tags || '').split(/[,，]/).map((t) => t.trim()).filter(Boolean);
+    return '<article class="core-card' + (lead ? ' is-lead' : '') + '">'
+      + '<div class="core-top">'
+      + '<div class="avatar has-skin">' + pvAva(d.initial || pvInitial(d.name), d.avatar_url) + '</div>'
+      + '<div><h3>' + esc(d.name || '名字') + '</h3><div class="m-role">' + esc(d.group_name || '') + '</div></div>'
+      + '</div>'
+      + '<p>' + esc(d.note || '') + '</p>'
+      + (tags.length ? '<div class="core-tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '')
+      + '<div class="core-foot">' + esc(d.since || '') + '</div>'
+      + '</article>';
+  };
+
+  const pvWork = (d) => '<a class="work" href="#" onclick="return false">'
+    + '<div class="plate"><span class="tag">' + esc(PV_WORK[d.category] || '建筑') + '</span>'
+    + '<span class="glyph">' + esc(d.glyph || '洲') + '</span></div>'
+    + '<div class="work-body"><h3>' + esc(d.title || '标题') + '</h3>'
+    + '<p>' + esc(d.description || '') + '</p>'
+    + '<div class="work-meta"><span>' + esc(PV_WORK[d.category] || '') + '</span><span>' + esc(d.year || '') + '</span></div>'
+    + '</div></a>';
+
+  const pvEvent = (d) => '<article class="event">'
+    + '<div class="date">' + esc(d.event_date || '') + '</div>'
+    + '<div><h3>' + esc(d.title || '标题') + '</h3>'
+    + '<p>' + esc(d.description || '') + (d.place ? ' · ' + esc(d.place) : '') + '</p></div>'
+    + '<span class="state is-live">筹备中</span></article>';
+
+  const pvHistory = (d) => '<article class="town-item' + (d.image_url ? ' has-shot' : '') + '">'
+    + '<div class="town-year">' + esc(d.year || '年份') + '</div>'
+    + '<div class="town-body"><h3>' + esc(d.title || '标题') + '</h3>'
+    + '<p>' + esc(d.description || '') + '</p>'
+    + (d.image_url ? '<span class="town-shot is-static"><img src="' + esc(d.image_url) + '" alt=""><span>放大看</span></span>' : '')
+    + '</div></article>';
+
+  const PV_ICON = {
+    heart: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20s-7-4.4-7-9a4 4 0 017-2.6A4 4 0 0119 11c0 4.6-7 9-7 9z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    chat: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a7 7 0 01-7 7H8l-4 3v-8a7 7 0 017-7h2a7 7 0 017 7z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    eye: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6"/></svg>',
+    share: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.3M8.2 13.2l7.6 4.3" stroke-linecap="round"/></svg>',
+  };
+
+  const pvMarkup = (c, d) => {
+    switch (c.preview) {
+      case 'post': return '<div class="feed-list">' + pvPost(d) + '</div>';
+      case 'article': return pvArticle(d);
+      case 'member': return d.section === 'core'
+        ? '<div class="core">' + pvCore(d, true) + '</div>'
+        : '<div class="members">' + pvMember(d) + '</div>';
+      case 'work': return '<div class="works-grid">' + pvWork(d) + '</div>';
+      case 'event': return '<div class="events">' + pvEvent(d) + '</div>';
+      case 'history': return '<div class="town">' + pvHistory(d) + '</div>';
+      default: return '';
+    }
+  };
+
+  /* 文案样张：把这一组文字按站点的字号排一遍，看看长短合不合适 */
+  const pvCopyMarkup = (g, value) => {
+    const text = (k) => (value && typeof value[k] === 'string' ? value[k] : '');
+    const title = text('title') || text('lede') || g.label;
+    const lede = text('lede') || text('desc') || text('body') || text('note') || '';
+    const kicker = text('kicker') || text('label') || g.key.toUpperCase();
+    const parts = ['<div class="page-head is-compact"><div class="wrap">',
+      '<div class="kicker">' + esc(kicker) + '</div>',
+      '<h1>' + title + '</h1>',
+      lede ? '<p class="lede">' + lede + '</p>' : '',
+      '</div></div>'];
+    const pairs = [];
+    Object.keys(value || {}).forEach((k) => {
+      const v = value[k];
+      if (typeof v === 'string' && v && v !== title && v !== lede) pairs.push([k, v]);
+      if (Array.isArray(v) && v.length) pairs.push([k, v.length + ' 项']);
+    });
+    if (pairs.length) {
+      parts.push('<div class="wrap" style="padding-top:18px"><div class="facts">'
+        + pairs.map((p) => '<div><dt>' + esc(p[0]) + '</dt><dd>' + esc(String(p[1]).slice(0, 60)) + '</dd></div>').join('')
+        + '</div></div>');
+    }
+    return parts.join('');
+  };
+
+  const ensurePv = () => {
+    if ($('#pvModal')) return;
+    const el = document.createElement('div');
+    el.className = 'pv-modal';
+    el.id = 'pvModal';
+    el.hidden = true;
+    el.innerHTML = `
+      <div class="pv-back" data-pv-close></div>
+      <div class="pv-card">
+        <div class="pv-head">
+          <b>预览</b>
+          <span class="pv-tip" id="pvTip"></span>
+          <button class="pv-x" type="button" data-pv-close aria-label="关闭">×</button>
+        </div>
+        <iframe class="pv-frame" id="pvFrame" title="前台预览"></iframe>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-pv-close]')) el.hidden = true;
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !el.hidden) el.hidden = true;
+    });
+  };
+
+  function openPreview(title, html) {
+    ensurePv();
+    if (!html) { statusbar('这一块没有能预览的样子'); return; }
+    const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+      + '<link rel="stylesheet" href="/assets/style.css">'
+      + '<style>'
+      + 'html,body{min-height:0;height:auto}'
+      + 'body{padding:22px 20px 34px;background:var(--paper);display:block;overflow-x:hidden}'
+      + '.post-head{padding:0 0 8px}'
+      + '.page-head{padding:0 0 8px}'
+      + '.post-head .wrap,.page-head .wrap,.post-body{width:100%;max-width:none}'
+      + '.post-body figure{margin:1.6em 0}'
+      + '.topic:hover,.member:hover,.work:hover,.core-card:hover{transform:none;box-shadow:var(--sh-sm)}'
+      + '.town-shot.is-static{cursor:default}'
+      + '</style></head><body>' + html + '</body></html>';
+    $('#pvFrame').srcdoc = doc;
+    $('#pvTip').textContent = title;
+    $('#pvModal').hidden = false;
+  }
+
 
   /* ---------- 图片上传 ---------- */
   /* 逻辑在 assets/upload.js 的 window.BZUpload 里，后台和前台投稿共用 */
@@ -1017,6 +1323,14 @@
       </div>`;
     }
 
+    if (f.type === 'readonly') {
+      return `<div class="field${span}">
+        ${head}
+        <input type="text" value="${esc(val)}" disabled>
+        ${f.help ? `<p class="help">${esc(f.help)}</p>` : ''}
+      </div>`;
+    }
+
     let inner = '';
     if (f.type === 'textarea') {
       inner = `<textarea name="${f.k}" rows="${f.rows || 4}" placeholder="${esc(f.placeholder || '')}">${esc(val)}</textarea>`;
@@ -1080,6 +1394,28 @@
     });
   });
 
+  /* 把表单里的值收成一条记录（保存和预览共用） */
+  function collectForm(c, form) {
+    const payload = {};
+    c.fields.forEach((f) => {
+      if (f.type === 'readonly') return;
+      const input = form.elements[f.k];
+      if (!input) return;
+      if (f.type === 'switch') {
+        payload[f.k] = input.checked;
+      } else if (f.type === 'number') {
+        const n = parseInt(input.value, 10);
+        payload[f.k] = Number.isNaN(n) ? 0 : n;
+      } else if (f.type === 'date') {
+        payload[f.k] = input.value || null;
+      } else {
+        const v = input.value.trim();
+        payload[f.k] = v === '' ? null : v;
+      }
+    });
+    return payload;
+  }
+
   function renderForm(c, row) {
     const isNew = !row;
     const data = row || { ...NEW_DEFAULTS };
@@ -1089,6 +1425,7 @@
     $('#newBtn').hidden = true;
 
     const fields = c.fields.map((f) => fieldHtml(f, data[f.k])).join('');
+    const canPreview = !!c.preview;
 
     $('#view').innerHTML = `
       <form class="form" id="editForm">
@@ -1096,9 +1433,11 @@
         <div class="form-actions">
           <button class="btn-primary" type="submit">${isNew ? '创建' : '保存'}</button>
           <button class="btn-ghost" type="button" id="cancelBtn">返回列表</button>
+          ${canPreview ? '<button class="btn-ghost" type="button" id="previewBtn">预览</button>' : ''}
           <span class="spacer"></span>
           ${isNew ? '' : '<button class="danger" type="button" id="delBtn">删除这一条</button>'}
         </div>
+        ${canPreview ? '<p class="help" style="margin:8px 0 0">预览用的是表单里现在的内容，不保存也能看。弹出窗口里就是前台的样子。</p>' : ''}
       </form>`;
 
     bindEditor();
@@ -1106,6 +1445,13 @@
     bindSelects();
 
     $('#cancelBtn').addEventListener('click', () => open(c.key));
+
+    if (canPreview) {
+      $('#previewBtn').addEventListener('click', () => {
+        const payload = collectForm(c, $('#editForm'));
+        openPreview(`${c.label} · 前台预览`, pvMarkup(c, payload));
+      });
+    }
 
     if (!isNew) {
       $('#delBtn').addEventListener('click', async () => {
@@ -1120,22 +1466,7 @@
     $('#editForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const form = e.currentTarget;
-      const payload = {};
-      c.fields.forEach((f) => {
-        const input = form.elements[f.k];
-        if (!input) return;
-        if (f.type === 'switch') {
-          payload[f.k] = input.checked;
-        } else if (f.type === 'number') {
-          const n = parseInt(input.value, 10);
-          payload[f.k] = Number.isNaN(n) ? 0 : n;
-        } else if (f.type === 'date') {
-          payload[f.k] = input.value || null;
-        } else {
-          const v = input.value.trim();
-          payload[f.k] = v === '' ? null : v;
-        }
-      });
+      const payload = collectForm(c, form);
 
       // 必填校验
       const missing = c.fields.find((f) => f.required && !payload[f.k]);
@@ -1308,13 +1639,18 @@
         }
         const body = g.fields.map((f) => copyField(f, g.key + '.' + f.k, val[f.k])).join('');
         return `<section class="copy-group" data-group="${esc(g.key)}">
-          <h2>${esc(g.label)}<em>${esc(g.key)}</em></h2>
+          <h2>${esc(g.label)}<em>${esc(g.key)}</em>
+            <button class="copy-pv" type="button" data-pv="${esc(g.key)}">预览</button>
+          </h2>
           <div class="copy-grid">${body}</div>
         </section>`;
       }).join('');
 
+      // 已经下线的文案组（页面上不再显示），别再当成「未收录」挂出来
+      const RETIRED = ['community.daily', 'community.recruiting', 'community.hiring', 'community.ai', 'community.hot'];
       const orphan = data
         .filter((row) => !SETTINGS_SCHEMA.some((g) => g.key === row.key))
+        .filter((row) => RETIRED.indexOf(row.key) < 0)
         .map((row) => `<section class="copy-group">
             <h2>${esc(row.key)}<em>未收录</em></h2>
             <p class="help">这一组文案还没有中文编辑器，可以去数据库直接改，或告诉我们补上。</p>
@@ -1326,11 +1662,25 @@
           ${sections}${orphan}
           <div class="form-actions sticky">
             <button class="btn-primary" type="submit">保存全部文案</button>
-            <span class="help" style="margin:0 0 0 12px">存完刷新前台页面就能看到。</span>
+            <span class="help" style="margin:0 0 0 12px">存完刷新前台页面就能看到。想先看看效果，点每组的「预览」。</span>
           </div>
         </form>`;
 
       bindArrayEditors($('#view'));
+
+      // 每组右上角的「预览」：把这一组现在填的值排成样张
+      $$('[data-pv]', $('#view')).forEach((b) => b.addEventListener('click', () => {
+        const g = SETTINGS_SCHEMA.find((x) => x.key === b.dataset.pv);
+        if (!g) return;
+        let value;
+        try {
+          value = collectGroup($('#settingsForm'), g, byKey[g.key] || {});
+        } catch (err) {
+          statusbar(err.message);
+          return;
+        }
+        openPreview(`${g.label} · 文案样张`, pvCopyMarkup(g, value));
+      }));
 
       $('#settingsForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1439,6 +1789,161 @@
       out[f.k] = input ? input.value : (original[f.k] == null ? '' : original[f.k]);
     });
     return out;
+  }
+
+  /* ---------- 媒体文件：孤儿图清理 ----------
+     桶里的图只进不出：删了帖子，图还在。这一屏把对象列出来，
+     再去所有可能存图的地方找一遍引用，对不上的就是孤儿。 */
+
+  const MEDIA_BUCKET = 'media';
+
+  const fmtSize = (n) => {
+    if (!n) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  };
+
+  /* 桶里的目录是 <uid>/<yyyymm>/<文件>，所以要一层层往下翻 */
+  async function listMedia(prefix = '') {
+    const out = [];
+    let offset = 0;
+    for (;;) {
+      const { data, error } = await sb.storage.from(MEDIA_BUCKET).list(prefix, { limit: 100, offset });
+      if (error) throw error;
+      if (!data || !data.length) break;
+      for (const item of data) {
+        const full = prefix ? prefix + '/' + item.name : item.name;
+        if (item.id) {
+          out.push({
+            path: full,
+            size: (item.metadata && item.metadata.size) || 0,
+            updated: item.updated_at || '',
+          });
+        } else {
+          // 文件夹：继续往下翻
+          out.push(...(await listMedia(full)));
+        }
+      }
+      if (data.length < 100) break;
+      offset += data.length;
+    }
+    return out;
+  }
+
+  /* 把所有「可能存图片地址」的字段拼成一大段文本，后面拿路径去里面找 */
+  async function collectRefs() {
+    const [posts, articles, members, history, works, profiles] = await Promise.all([
+      sb.from('posts').select('body,cover_url'),
+      sb.from('articles').select('body'),
+      sb.from('members').select('avatar_url'),
+      sb.from('history_items').select('image_url'),
+      sb.from('works').select('cover_url'),
+      sb.from('public_profiles').select('avatar_url'),
+    ]);
+    const parts = [];
+    const put = (rows, fields) => (rows || []).forEach((r) => {
+      fields.forEach((f) => { if (r[f]) parts.push(String(r[f])); });
+    });
+    put(posts.data, ['body', 'cover_url']);
+    put(articles.data, ['body']);
+    put(members.data, ['avatar_url']);
+    put(history.data, ['image_url']);
+    put(works.data, ['cover_url']);
+    put(profiles.data, ['avatar_url']);
+    return parts.join('\n');
+  }
+
+  async function mediaDelete(paths, btn) {
+    if (!paths.length) return;
+    if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+    try {
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error } = await sb.storage.from(MEDIA_BUCKET).remove(paths.slice(i, i + 100));
+        if (error) throw error;
+      }
+      statusbar(`删掉了 ${paths.length} 个文件`);
+    } catch (e) {
+      statusbar('删除失败：' + e.message);
+    }
+    if (btn) { btn.disabled = false; btn.textContent = '重试'; }
+    renderMedia();
+  }
+
+  async function renderMedia() {
+    $('#view').innerHTML = '<p class="muted">正在清点 media 桶…</p>';
+
+    let files;
+    let refs;
+    try {
+      const res = await Promise.all([listMedia(), collectRefs()]);
+      files = res[0];
+      refs = res[1];
+    } catch (e) {
+      $('#view').innerHTML = `<div class="empty">读不到存储：${esc(e.message)}<br>
+        确认 supabase/storage.sql 跑过、media 桶存在，并且当前账号是管理员。</div>`;
+      return;
+    }
+
+    const rows = files.map((f) => ({ ...f, orphan: refs.indexOf(f.path) < 0 }))
+      .sort((a, b) => (a.updated < b.updated ? 1 : -1));
+    const orphans = rows.filter((f) => f.orphan);
+    const used = rows.length - orphans.length;
+    const free = orphans.reduce((n, f) => n + (f.size || 0), 0);
+
+    const head = `
+      <div class="media-sum">
+        <div class="ms-cell"><span>桶里的文件</span><b>${rows.length}</b></div>
+        <div class="ms-cell"><span>还在用</span><b>${used}</b></div>
+        <div class="ms-cell"><span>没人用</span><b>${orphans.length}</b></div>
+        <div class="ms-cell"><span>可回收</span><b>${fmtSize(free)}</b></div>
+      </div>
+      <div class="media-ops">
+        <button class="btn-ghost" type="button" id="mediaRescan">重新扫描</button>
+        ${orphans.length ? `<button class="danger" type="button" id="mediaDelAll">删除这 ${orphans.length} 个孤儿图</button>` : ''}
+        <span class="help" style="margin-left:auto">「没人用」= 所有帖子、文章、成员、历史、成果、头像里都找不到这个地址。</span>
+      </div>`;
+
+    if (!rows.length) {
+      $('#view').innerHTML = head + '<div class="empty">桶里还没有文件。</div>';
+    } else if (!orphans.length) {
+      $('#view').innerHTML = head + '<div class="empty">没有孤儿图，桶是干净的。</div>';
+    } else {
+      $('#view').innerHTML = head + `<div class="media-list">${orphans.map((f) => {
+        const url = sb.storage.from(MEDIA_BUCKET).getPublicUrl(f.path).data.publicUrl;
+        return `<div class="media-row" data-path="${esc(f.path)}">
+          <a class="media-thumb" href="${esc(url)}" target="_blank" rel="noopener">
+            <img src="${esc(url)}" alt="" loading="lazy">
+          </a>
+          <div class="media-main">
+            <b>${esc(f.path.split('/').pop())}</b>
+            <small>${esc(f.path)}</small>
+          </div>
+          <span class="media-size">${fmtSize(f.size)}</span>
+          <span class="when">${esc((f.updated || '').slice(0, 10))}</span>
+          <button class="media-del" type="button" data-del-one="${esc(f.path)}">删除</button>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    const rescan = $('#mediaRescan');
+    if (rescan) rescan.addEventListener('click', () => renderMedia());
+
+    const delAll = $('#mediaDelAll');
+    if (delAll) {
+      delAll.addEventListener('click', () => {
+        const ok = confirm(`删除 ${orphans.length} 个没人引用的文件？\n\n删了不能恢复。图片一旦被别的地方用到就会立刻变成裂图，所以扫描过后没再改过内容才安全。`);
+        if (!ok) return;
+        mediaDelete(orphans.map((f) => f.path), delAll);
+      });
+    }
+
+    $$('[data-del-one]', $('#view')).forEach((b) => {
+      b.addEventListener('click', () => {
+        if (!confirm('删掉这一个？删了不能恢复。')) return;
+        mediaDelete([b.dataset.delOne], b);
+      });
+    });
   }
 
   /* ---------- 新建按钮 ---------- */

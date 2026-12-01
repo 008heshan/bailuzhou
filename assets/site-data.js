@@ -1,14 +1,22 @@
 /* ============================================================
    白鹭洲 · 前台数据层
    渐进增强：页面里原有的静态内容是兜底，这里取到数据后替换掉。
-   没配置后端、网络失败、表为空 —— 任何一步出问题都保持静态内容不变。
+   没配置后端、网络失败、表为空 —— 任何一步出问题都保持页面可用。
+
+   社区这一页例外：它不再用写死的假帖子兜底，
+   数据空就老实显示空状态，让人去发第一条。
    ============================================================ */
 (() => {
   'use strict';
 
   const cfg = window.BAILUZHOU_BACKEND || {};
+  const md = window.BZmd || {
+    html: (s) => String(s == null ? '' : s),
+    plain: (s) => String(s == null ? '' : s),
+    esc: (s) => String(s == null ? '' : s),
+  };
+
   if (!cfg.url || !cfg.anonKey) {
-    // 没配后端：页面就用兜底内容，立刻揭开遮罩别让人等
     document.documentElement.classList.add('cms-ready');
     return;
   }
@@ -19,10 +27,7 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const esc = (v) =>
-    String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[c]));
+  const esc = md.esc;
 
   const LABEL_KIND = { notice: '公告', retro: '复盘', method: '方法', note: '随笔' };
   const LABEL_WORK = { build: '建筑', land: '景观', event: '活动' };
@@ -155,8 +160,9 @@
   }
 
   /* ---------- 社区页真实统计 ----------
-     右栏数字全部来自数据库：帖子数、今日/昨日新帖、参与人数、成员数。
-     没取到就保持「—」，不再显示编造的数字。 */
+     优先问数据库要（community_stats，一次请求拿全部数字）；
+     还没跑 phase5.sql 的话退回老办法：分别数。
+     拿不到就保持「—」，不显示编造的数字。 */
 
   const setStat = (name, value) => {
     document.querySelectorAll(`[data-stat="${name}"]`).forEach((el) => {
@@ -164,35 +170,61 @@
     });
   };
 
-  async function applyStats(feedRows, articleRows) {
+  async function applyStats() {
     if (!document.querySelector('[data-stat]')) return;
 
+    // 1) 一把梭
+    try {
+      const res = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/rpc/community_stats', {
+        method: 'POST',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: 'Bearer ' + cfg.anonKey,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      });
+      if (res.ok) {
+        const s = await res.json();
+        ['posts', 'today', 'yesterday', 'people', 'members', 'articles'].forEach((k) => {
+          if (typeof s[k] === 'number') setStat(k, s[k]);
+        });
+        return;
+      }
+    } catch (e) { /* 没这个函数就往下走 */ }
+
+    // 2) 兜底：老办法，分头数
     const dayStart = new Date();
     dayStart.setHours(0, 0, 0, 0);
     const yesterdayStart = dayStart.getTime() - 86400000;
     const ts = (iso) => (iso ? new Date(iso).getTime() : 0);
 
-    setStat('posts', feedRows.length);
-    setStat('today', feedRows.filter((r) => ts(r.created_at) >= dayStart.getTime()).length);
-    setStat('yesterday', feedRows.filter((r) => {
-      const t = ts(r.created_at);
-      return t >= yesterdayStart && t < dayStart.getTime();
-    }).length);
-
-    if (articleRows) setStat('articles', articleRows.length);
-
-    // 参与过 = 发过帖的人 + 评论过的人（去重）
     const people = new Set();
-    feedRows.forEach((r) => { if (r.author_id) people.add(r.author_id); });
     try {
-      const comments = await api('comments', 'select=user_id');
-      comments.forEach((c) => { if (c.user_id) people.add(c.user_id); });
-    } catch (e) { /* 评论读不到就算了 */ }
-    setStat('people', people.size);
+      const rows = await api('posts', 'select=created_at,author_id&status=eq.published');
+      setStat('posts', rows.length);
+      setStat('today', rows.filter((r) => ts(r.created_at) >= dayStart.getTime()).length);
+      setStat('yesterday', rows.filter((r) => {
+        const t = ts(r.created_at);
+        return t >= yesterdayStart && t < dayStart.getTime();
+      }).length);
+      rows.forEach((r) => { if (r.author_id) people.add(r.author_id); });
+    } catch (e) { /* 保持 — */ }
 
     try {
-      const ms = await api('members', 'select=id&status=eq.published');
-      setStat('members', ms.length);
+      const n = await countRows('articles', 'select=id&status=eq.published');
+      if (n != null) setStat('articles', n);
+    } catch (e) { /* 保持 — */ }
+
+    try {
+      const comments = await api('comments', 'select=user_id&user_id=not.is.null');
+      comments.forEach((c) => people.add(c.user_id));
+      setStat('people', people.size);
+    } catch (e) { /* 保持 — */ }
+
+    try {
+      const n = await countRows('members', 'select=id&status=eq.published');
+      if (n != null) setStat('members', n);
     } catch (e) { /* 保持 — */ }
   }
 
@@ -235,6 +267,90 @@
     return res.json();
   };
 
+  /* 只问「有多少条」：HEAD + count=exact，不下载任何行 */
+  const countRows = async (table, query) => {
+    const res = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/' + table + '?' + query, {
+      method: 'HEAD',
+      headers: { apikey: cfg.anonKey, Prefer: 'count=exact' },
+    });
+    if (!res.ok) return null;
+    const range = res.headers.get('content-range') || '';
+    const total = parseInt(range.split('/')[1], 10);
+    return Number.isFinite(total) ? total : null;
+  };
+
+  /* ---------- 列表分页 ----------
+     首屏只取一页，剩下的点「再加载」再取，别一次把库拉空。 */
+
+  const PAGE_SIZE = 10;
+  const POST_Q = 'select=*&status=eq.published&order=pinned.desc,created_at.desc';
+  const ARTICLE_Q = 'select=*&status=eq.published&order=pinned.desc,published_on.desc';
+
+  function cleanMore(kind) {
+    document.querySelectorAll('[data-more="' + kind + '"]').forEach((b) => b.remove());
+  }
+
+  function mountMore(list, kind, offset) {
+    cleanMore(kind);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'feed-more';
+    btn.dataset.more = kind;
+    btn.dataset.offset = String(offset);
+    btn.textContent = '再加载 ' + PAGE_SIZE + ' 条';
+    list.insertAdjacentElement('afterend', btn);
+  }
+
+  async function loadMore(kind, btn) {
+    const list = document.querySelector(kind === 'posts' ? '#feedList' : '#postList');
+    if (!list) return;
+    const offset = Number(btn.dataset.offset) || 0;
+    btn.disabled = true;
+    btn.textContent = '读取中…';
+    const isPosts = kind === 'posts';
+    try {
+      const rows = await api(
+        isPosts ? 'posts' : 'articles',
+        (isPosts ? POST_Q : ARTICLE_Q) + '&limit=' + PAGE_SIZE + '&offset=' + offset
+      );
+      if (rows.length) {
+        list.insertAdjacentHTML('beforeend', rows.map((r) => (isPosts ? postCard(r) : articleRow(r))).join(''));
+        reveal(list);
+        if (isPosts) syncLikes();
+      }
+      if (rows.length < PAGE_SIZE) {
+        btn.remove();
+      } else {
+        btn.dataset.offset = String(offset + rows.length);
+        btn.disabled = false;
+        btn.textContent = '再加载 ' + PAGE_SIZE + ' 条';
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '读取失败，点这里重试';
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-more]');
+    if (!btn) return;
+    loadMore(btn.dataset.more, btn);
+  });
+
+  /* ---------- 用户资料（昵称 / 头像） ----------
+     profiles 只有本人能读，社区里要显示别人的头像，
+     所以走 public_profiles 这个只含三个字段的视图。
+     视图还没建的时候（phase3.sql 没跑）静默退回名字首字。 */
+
+  const PROFILES = {};
+
+  async function loadProfiles() {
+    try {
+      const rows = await api('public_profiles', 'select=id,nickname,avatar_url');
+      rows.forEach((r) => { PROFILES[r.id] = r; });
+    } catch (e) { /* 没有视图就算了 */ }
+  }
+
   /* ---------- 卡片模板 ---------- */
 
   /* 头像里的那个字：成员 A → A；李四 → 李 */
@@ -244,8 +360,7 @@
     return (m ? m[1].charAt(0) : n.charAt(0)) || '·';
   };
 
-  /* 头像：上传的图 > 正版皮肤 > initial / 名字首字。
-     取图和失败回退都在 app.js 的 BZSkin 里。 */
+  /* 成员卡的头像：上传的图 > 正版皮肤 > initial / 名字首字 */
   const avatarHtml = (m) => {
     const initial = m.initial || initialOf(m.name);
     const custom = String(m.avatar_url || '').trim();
@@ -259,23 +374,51 @@
     return esc(initial);
   };
 
+  /* 帖子 / 评论的头像：用的是账号资料，没有皮肤这回事 */
+  const userAvatar = (who) => {
+    const initial = initialOf(who.name);
+    if (who.avatar) {
+      return `<img src="${esc(who.avatar)}" alt="" loading="lazy" data-fallback="${esc(initial)}">`;
+    }
+    return esc(initial);
+  };
+
+  /* 帖子的作者信息：优先用账号资料（能改名、能换头像），
+     帖子自带的 author_name 只在资料读不到时兜底。 */
+  const authorOf = (row) => {
+    const pf = row.author_id ? PROFILES[row.author_id] : null;
+    return {
+      id: row.author_id || '',
+      name: (pf && pf.nickname) || row.author_name || '匿名',
+      avatar: (pf && pf.avatar_url) || '',
+      group: row.author_group || '',
+    };
+  };
+
+  const postHref = (p) => '/p/?id=' + encodeURIComponent(p.id);
+
   const postCard = (p) => {
-    const initial = initialOf(p.author_name);
-    return `<article class="topic${p.pinned ? ' is-pinned' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal>
+    const who = authorOf(p);
+    const excerpt = md.plain(p.body, 150);
+    const hasImg = String(p.body || '').indexOf('![') >= 0;
+    return `<article class="topic${p.pinned ? ' is-pinned' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal data-post="${esc(p.id)}">
       <div class="topic-head">
-        <span class="avatar">${esc(initial)}</span>
-        <div class="who">${esc(p.author_name || '匿名')}<small>${esc(p.author_group || '')}</small></div>
+        <span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>
+        <div class="who">${esc(who.name)}<small>${esc(who.group)}</small></div>
         ${p.pinned ? '<span class="tag-pin">置顶</span>' : ''}
         <span class="when">${esc(ago(p.created_at))}</span>
       </div>
-      <h2>${esc(p.title)}</h2>
-      <p>${esc(p.body || '')}</p>
-      ${p.cover_url ? `<div class="topic-img"><img src="${esc(p.cover_url)}" alt="" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
+      <a class="topic-open" href="${postHref(p)}">
+        <h2>${esc(p.title || '（无标题）')}</h2>
+        ${excerpt ? `<p>${esc(excerpt)}</p>` : ''}
+        ${p.cover_url ? `<div class="topic-img"><img src="${esc(p.cover_url)}" alt="" loading="lazy"></div>` : ''}
+        ${!p.cover_url && hasImg ? '<span class="topic-more">含图片 · 点开看</span>' : ''}
+      </a>
       <div class="topic-actions">
-        <button class="act" type="button" data-like="${esc(p.id)}" aria-pressed="false">${ICON.heart}${p.likes || 0}</button>
-        <button class="act" type="button">${ICON.chat}${p.comments || 0}</button>
-        <button class="act" type="button">${ICON.share}分享</button>
-        <button class="act push" type="button">${ICON.eye}${p.views || 0}</button>
+        <button class="act like" type="button" data-like="${esc(p.id)}" aria-pressed="false" aria-label="点赞">${ICON.heart}<b>${p.likes || 0}</b></button>
+        <a class="act" href="${postHref(p)}#comments" aria-label="评论">${ICON.chat}<b>${p.comments || 0}</b></a>
+        <button class="act" type="button" data-share="${esc(p.id)}" aria-label="分享">${ICON.share}<span>分享</span></button>
+        <span class="act view" title="浏览量">${ICON.eye}<b>${p.views || 0}</b></span>
       </div>
     </article>`;
   };
@@ -285,7 +428,7 @@
       <div>
         <div class="badges">${a.pinned ? '<span class="badge-pin">置顶</span>' : ''}<span class="badge-type${a.kind === 'notice' ? ' is-notice' : ''}">${esc(LABEL_KIND[a.kind] || '随笔')}</span></div>
         <h3>${esc(a.title)}</h3>
-        <p>${esc(a.excerpt || '')}</p>
+        <p>${esc(a.excerpt || md.plain(a.body, 110))}</p>
         <div class="byline"><span class="who">${esc([a.author_group, a.author_name].filter(Boolean).join(' · '))}</span><span>${a.read_minutes ? a.read_minutes + ' 分钟' : ''}</span></div>
       </div>
       ${ICON.go}
@@ -355,13 +498,45 @@
       ${eventState(e.event_date)}
     </article>`;
 
-  const historyRow = (h) => `<article class="town-item" data-reveal>
+  /* 历史条目：有图就带缩略图，点开由 assets/gallery.js 接管 */
+  const historyRow = (h) => `<article class="town-item${h.image_url ? ' has-shot' : ''}" data-reveal>
       <div class="town-year">${esc(h.year)}</div>
       <div class="town-body">
         <h3>${esc(h.title)}</h3>
         <p>${esc(h.description || '')}</p>
+        ${h.image_url ? `<button class="town-shot" type="button"
+            data-shot="${esc(h.image_url)}"
+            data-shot-title="${esc(h.title || '')}"
+            data-shot-year="${esc(h.year || '')}"
+            data-shot-note="${esc(h.description || '')}"
+            aria-label="放大看这张图">
+            <img src="${esc(h.image_url)}" alt="${esc(h.title || '')}" loading="lazy">
+            <span>放大看</span>
+          </button>` : ''}
       </div>
     </article>`;
+
+  /* 空状态：社区页没有数据时用它，不拿假帖子糊弄人。
+     不再放「发第一条」按钮——发布入口在右上角已经有一个，一个功能只留一个按钮。 */
+  const blankCard = (kind) => {
+    if (kind === 'articles') {
+      return `<div class="feed-blank" data-reveal>
+        <b>这里还没有文章</b>
+        <p>复盘、方法、公告这类长内容都会放在这里。写好了交给运营组，或者等我们有空。</p>
+      </div>`;
+    }
+    if (kind === 'events') {
+      return `<div class="feed-blank" data-reveal>
+        <b>最近没有安排活动</b>
+        <p>灯会、开放日这类都是想做就做。有想一起玩的东西，去「加入」页说一声。</p>
+        <a class="btn btn-ghost" href="/join/">去说一声 →</a>
+      </div>`;
+    }
+    return `<div class="feed-blank" data-reveal>
+      <b>还没有人发过动态</b>
+      <p>第一条就等你。点右上角的「＋ 发布」，审核过了就会出现在这里。</p>
+    </div>`;
+  };
 
   /* ---------- 各页应用 ---------- */
 
@@ -395,14 +570,20 @@
         document.documentElement.classList.add('cms-copy');
       });
 
-    if (feedList) need.push(api('posts', 'select=*&status=eq.published&order=pinned.desc,created_at.desc'));
-    if (postList) need.push(api('articles', 'select=*&status=eq.published&order=pinned.desc,published_on.desc'));
+    // 社区页要显示作者头像，先把资料拿到
+    const needProfiles = !!(feedList || postList);
+    const profilesLoad = needProfiles ? loadProfiles() : Promise.resolve();
+
+    if (feedList) need.push(api('posts', POST_Q + '&limit=' + PAGE_SIZE));
+    if (postList) need.push(api('articles', ARTICLE_Q + '&limit=' + PAGE_SIZE));
     if (membersBox) need.push(api('members', 'select=*&status=eq.published&order=sort.asc'));
     if (worksGrid) need.push(api('works', 'select=*&status=eq.published&order=sort.asc'));
     if (eventsBox) need.push(api('events', 'select=*&status=eq.published&order=sort.asc'));
     if (townBox) need.push(api('history_items', 'select=*&status=eq.published&order=sort.asc'));
 
     const results = await Promise.allSettled(need);
+    await profilesLoad;
+
     let i = 0;
     const take = () => {
       const r = results[i++];
@@ -414,20 +595,32 @@
     let feedRows = null;
     let articleRows = null;
 
+    // 社区页的数据容器带 data-allow-empty：空了就显示空状态，不回退到假内容
     if (feedList) {
       const rows = take();
-      if (rows && rows.length) {
-        feedRows = rows;
-        touched = swap(feedList, rows.map(postCard).join('')) || touched;
+      if (rows || feedList.hasAttribute('data-allow-empty')) {
+        const list = rows || [];
+        feedRows = list;
+        touched = swap(feedList, list.length ? list.map(postCard).join('') : blankCard('posts')) || touched;
+        feedList.classList.toggle('is-blank', !list.length);
         reveal(feedList);
+        if (list.length >= PAGE_SIZE) mountMore(feedList, 'posts', list.length);
       }
     }
     if (postList) {
       const rows = take();
-      if (rows && rows.length) {
-        articleRows = rows;
-        touched = swap(postList, rows.map(articleRow).join('')) || touched;
-        reveal(postList);
+      const allowEmpty = postList.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = rows || [];
+        articleRows = list;
+        if (list.length) {
+          touched = swap(postList, list.map(articleRow).join('')) || touched;
+          reveal(postList);
+          if (list.length >= PAGE_SIZE) mountMore(postList, 'articles', list.length);
+        } else if (allowEmpty) {
+          touched = swap(postList, blankCard('articles')) || touched;
+          reveal(postList);
+        }
       }
     }
     if (membersBox) {
@@ -468,9 +661,16 @@
     }
     if (eventsBox) {
       const rows = take();
-      if (rows && rows.length) {
-        touched = swap(eventsBox, rows.map(eventRow).join('')) || touched;
-        reveal(eventsBox);
+      const allowEmpty = eventsBox.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = rows || [];
+        if (list.length) {
+          touched = swap(eventsBox, list.map(eventRow).join('')) || touched;
+          reveal(eventsBox);
+        } else if (allowEmpty) {
+          touched = swap(eventsBox, blankCard('events')) || touched;
+          reveal(eventsBox);
+        }
       }
     }
     if (townBox) {
@@ -489,8 +689,11 @@
 
     // 社区页真实统计：数字晚一点填没关系，别挡着页面亮出来
     if (document.querySelector('[data-stat]') && Object.keys(COPY).length) {
-      applyStats(feedRows || [], articleRows || []);
+      applyStats();
     }
+
+    // 右栏「今日热议」也来自真实帖子：评论多的排前面，一条都没有就整张藏起来
+    if (feedList) syncHot(feedRows || []);
 
     if (copyTouched || touched) document.dispatchEvent(new CustomEvent('bz:render'));
     if (feedList) syncLikes();
@@ -500,6 +703,26 @@
   // 登录状态变了（换标签页登录/退出）也同步左栏
   if (window.BZAuth) {
     window.BZAuth.onChange(() => { syncMyCard(); });
+  }
+
+  /* ---------- 右栏：今日热议 ---------- */
+  function syncHot(rows) {
+    const card = document.querySelector('#hotCard');
+    if (!card) return;
+    const hot = rows
+      .filter((r) => (r.comments || 0) + (r.likes || 0) > 0)
+      .sort((a, b) => ((b.comments || 0) * 3 + (b.likes || 0)) - ((a.comments || 0) * 3 + (a.likes || 0)))
+      .slice(0, 2);
+    if (!hot.length) { card.hidden = true; return; }
+    const body = card.querySelector('[data-hot-list]');
+    if (!body) return;
+    body.innerHTML = hot.map((r) => `<a class="hot" href="${postHref(r)}">
+      <span class="hot-t">${esc(r.title || '（无标题）')}</span>
+      <span>${r.comments || 0} 条评论 · ${r.likes || 0} 赞 · ${esc(ago(r.created_at))}</span>
+    </a>`).join('');
+    card.hidden = false;
+    // 它是先 hidden 后显示的，进场观察器早就跳过了，补上 is-in 才会真的出现
+    card.classList.add('is-in');
   }
 
   /* ---------- 左栏「我的社区」跟着登录状态变 ---------- */
@@ -512,45 +735,59 @@
     if (!st || !st.session) return; // 没登录就保持静态文案
 
     const name = (st.profile && st.profile.nickname) || '成员';
+    const avatar = (st.profile && st.profile.avatar_url) || '';
     const active = window.BZAuth.isMember();
 
-    let mine = 0;
-    let tickets = 0;
+    let mine = [];
     try {
-      const rows = await api('posts', 'select=id&author_id=eq.' + st.session.user.id);
-      mine = rows.length;
-    } catch (e) { /* 没权限就显示 0 */ }
-    try {
-      const rows = await api('tickets', 'select=id&user_id=eq.' + st.session.user.id);
-      tickets = rows.length;
-    } catch (e) { /* 同上 */ }
+      mine = await api('posts', 'select=id,title,status,created_at&author_id=eq.' + st.session.user.id + '&order=created_at.desc&limit=5');
+    } catch (e) { /* 没权限就当没有 */ }
+
+    const who = card.querySelector('[data-me]');
+    if (who) {
+      who.innerHTML = `<span class="avatar${avatar ? ' has-skin' : ''}">${avatar
+        ? `<img src="${esc(avatar)}" alt="" data-fallback="${esc(initialOf(name))}">`
+        : esc(initialOf(name))}</span>
+        <span>${esc(name)}</span>`;
+    }
 
     const note = card.querySelector('.rail-note');
     if (note) {
-      note.innerHTML = `你好，<b>${active ? esc(name) : esc(name)}</b>。` +
-        (active ? '可以点赞和投稿了。' : '还差一个邀请码才能说话。');
+      note.innerHTML = active
+        ? '可以点赞、评论和投稿了。投稿会先进审核。'
+        : '还差一个邀请码才能说话。';
     }
 
     const acts = card.querySelector('.rail-actions');
     if (acts) {
+      // 发布入口只在右上角留一个，这里不重复放「投稿」
       acts.innerHTML = active
-        ? `<a class="rail-btn is-solid" href="#" data-publish>投稿</a>
-           <a class="rail-btn" href="/account/">我的账号</a>`
-        : `<a class="rail-btn is-solid" href="/account/">去激活</a>
-           <a class="rail-btn" href="/account/">我的账号</a>`;
+        ? '<a class="rail-btn is-solid" href="/account/">我的账号</a>'
+        : '<a class="rail-btn is-solid" href="/account/">去激活</a>';
     }
 
-    const list = card.querySelector('.rail-list');
-    if (list) {
-      list.innerHTML = `
-        <a class="rail-row" href="/account/">我的投稿 <span>${mine}</span></a>
-        <a class="rail-row" href="/account/">我的工单 <span>${tickets}</span></a>`;
+    const feed = document.querySelector('#myFeed');
+    if (feed) {
+      if (!mine.length) {
+        feed.innerHTML = '<p class="rail-empty">还没发过东西。投稿过审后会出现在这里。</p>';
+      } else {
+        feed.innerHTML = mine.map((r) => {
+          const tag = r.status === 'published' ? '' : r.status === 'pending' ? '<em>待审</em>' : '<em>草稿</em>';
+          const href = r.status === 'published' ? postHref(r) : '/account/';
+          return `<a class="rail-row" href="${href}"><span class="rr-t">${esc(r.title || '（无标题）')}</span>${tag || `<span>${esc(ago(r.created_at))}</span>`}</a>`;
+        }).join('');
+      }
     }
   }
 
   /* ---------- 点赞：登录 + 已激活才能点 ---------- */
 
-  const likeText = (btn) => {
+  const countOf = (btn) => {
+    const b = btn.querySelector('b');
+    if (b) {
+      const v = parseInt(b.textContent.replace(/\D/g, ''), 10);
+      return { node: b, value: Number.isNaN(v) ? 0 : v };
+    }
     const t = Array.from(btn.childNodes).reverse().find((n) => n.nodeType === 3);
     const v = t ? parseInt(t.textContent.trim(), 10) : NaN;
     return { node: t, value: Number.isNaN(v) ? 0 : v };
@@ -581,7 +818,7 @@
     e.preventDefault();
     const st = window.BZAuth.state;
     if (!st.session) {
-      location.href = '/account/?next=' + encodeURIComponent(location.pathname);
+      location.href = '/account/?next=' + encodeURIComponent(location.pathname + location.search);
       return;
     }
     if (!window.BZAuth.isMember()) {
@@ -591,7 +828,7 @@
 
     const id = btn.dataset.like;
     const on = btn.getAttribute('aria-pressed') === 'true';
-    const { node, value } = likeText(btn);
+    const { node, value } = countOf(btn);
     btn.disabled = true;
 
     const q = on
@@ -607,6 +844,44 @@
     btn.setAttribute('aria-pressed', String(!on));
     btn.classList.toggle('is-on', !on);
     if (node) node.textContent = ' ' + Math.max(0, value + (on ? -1 : 1));
+  });
+
+  /* ---------- 分享：能走系统分享就走，不能就复制链接 ---------- */
+
+  const toast = (text) => {
+    let el = document.querySelector('.bz-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'bz-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('is-on');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove('is-on'), 1900);
+  };
+
+  window.BZToast = toast;
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-share]');
+    if (!btn) return;
+    e.preventDefault();
+    const id = btn.dataset.share;
+    const url = location.origin + '/p/?id=' + encodeURIComponent(id);
+    const title = (document.querySelector('.topic[data-post="' + id + '"] h2') || {}).textContent || '白鹭洲 · 社区';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (err) { /* 用户取消就退回复制 */ }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('链接已复制，发给别人吧');
+    } catch (err) {
+      window.prompt('复制这个链接：', url);
+    }
   });
 
   /* ---------- 发布动态 ---------- */
@@ -642,6 +917,9 @@
     if (form) form.reset();
     pmCat = 'daily';
     $$('.pm-cats .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.cat === 'daily'));
+    const thumbs = $('#pmThumbs');
+    if (thumbs) { thumbs.innerHTML = ''; thumbs.hidden = true; }
+    updatePmPreview();
 
     const submit = $('#pmSubmit');
     const active = window.BZAuth.isMember();
@@ -670,7 +948,17 @@
     }
   });
 
-  /* 封面图：可选，粘贴地址或直接上传 */
+  /* 正文预览：边写边看，图片也能在这儿露出来 */
+  function updatePmPreview() {
+    const ta = document.querySelector('#publishForm textarea[name="body"]');
+    const box = $('#pmPreview');
+    if (!ta || !box) return;
+    const src = ta.value.trim();
+    box.innerHTML = src ? md.html(src) : '';
+    box.dataset.empty = src ? '' : '正文预览会出现在这里，图片也会显示出来';
+  }
+
+  /* 封面上传 */
   const pmUploadBtn = $('#pmUpload');
   const pmFile = $('#pmFile');
   if (pmUploadBtn && pmFile) {
@@ -702,6 +990,58 @@
       pmUploadBtn.textContent = old;
     });
   }
+
+  /* 正文插图：进正文的图走 markdown，发出来是排版好的大图 */
+  const pmImgBtn = $('#pmImg');
+  const pmBodyFile = $('#pmBodyFile');
+  if (pmImgBtn && pmBodyFile) {
+    pmImgBtn.addEventListener('click', () => {
+      pmBodyFile.value = '';
+      pmBodyFile.click();
+    });
+    pmBodyFile.addEventListener('change', async () => {
+      const files = Array.from(pmBodyFile.files || []);
+      if (!files.length) return;
+      const ta = document.querySelector('#publishForm textarea[name="body"]');
+      const thumbs = $('#pmThumbs');
+      if (!ta) return;
+      const st = window.BZAuth ? await window.BZAuth.ready : null;
+      if (!st || !st.session || !window.BZUpload) {
+        sayPm('先登录才能上传图片。', false);
+        return;
+      }
+      const old = pmImgBtn.textContent;
+      pmImgBtn.disabled = true;
+      for (let n = 0; n < files.length; n++) {
+        pmImgBtn.textContent = files.length > 1 ? `上传 ${n + 1}/${files.length}…` : '上传中…';
+        try {
+          const { url, name } = await window.BZUpload.upload(st.client, files[n]);
+          const alt = String(name || '').replace(/\.[^.]+$/, '') || '图片';
+          const snippet = `\n\n![${alt}](${url})\n\n`;
+          const at = ta.selectionStart || ta.value.length;
+          ta.value = ta.value.slice(0, at) + snippet + ta.value.slice(at);
+          ta.selectionStart = ta.selectionEnd = at + snippet.length;
+          if (thumbs) {
+            thumbs.hidden = false;
+            const im = document.createElement('img');
+            im.src = url;
+            im.alt = alt;
+            thumbs.appendChild(im);
+          }
+          updatePmPreview();
+        } catch (err) {
+          sayPm(window.BZUpload.hint(err), false);
+          break;
+        }
+      }
+      pmImgBtn.disabled = false;
+      pmImgBtn.textContent = old;
+    });
+  }
+
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('#publishForm textarea[name="body"]')) updatePmPreview();
+  });
 
   const pubForm = $('#publishForm');
   if (pubForm) {
@@ -749,6 +1089,9 @@
       form.reset();
       pmCat = 'daily';
       $$('.pm-cats .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.cat === 'daily'));
+      const thumbs = $('#pmThumbs');
+      if (thumbs) { thumbs.innerHTML = ''; thumbs.hidden = true; }
+      updatePmPreview();
       setTimeout(closePublish, 1600);
     });
   }

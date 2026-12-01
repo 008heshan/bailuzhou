@@ -1,6 +1,16 @@
+# 页面永远走校验（HTML 不多，几十毫秒的事），资源走长缓存。
+# 改了 css/js 记得跑 node scripts/bump.mjs，把 ?v= 换掉。
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /admin/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/og.png
+  Cache-Control: public, max-age=3600

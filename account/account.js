@@ -1,8 +1,9 @@
 /* ============================================================
-   账号页：三种状态
-   1) 没登录 → 登录 / 注册（注册带邀请码）
-   2) 登录了但没兑换 → 引导兑换
-   3) 已激活 → 资料 + 退出
+   账号页
+   1) 没登录 → 登录 / 注册 / 忘记密码
+   2) 登录了但没兑换 → 引导兑换 + 改资料
+   3) 已激活 → 资料（昵称/头像/改密码）+ 我的投稿
+   4) 从重置邮件点回来 → 设置新密码
    ============================================================ */
 (() => {
   'use strict';
@@ -13,10 +14,45 @@
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[c]));
 
-  let mode = 'login';
+  let mode = 'login';        // login | signup | reset
+  let avaUrl = '';           // 正在编辑的头像地址（上传后立刻预览）
+  let avaTouched = false;    // 用户动过头像就别在重绘时用旧值覆盖回去
+  let pwdOpen = false;       // 展开「改密码」
+  let postCat = 'daily';     // 编辑投稿时的分类
+
+  // 从重置邮件回来：SDK 会把 token 放在 hash 里，这里先记下来再让它清掉
+  let recovering = location.search.indexOf('reset=1') >= 0
+    || /type=recovery/.test(location.hash);
+
+  const CATS = [
+    ['daily', '日常'], ['build', '建筑'], ['land', '景观'],
+    ['explore', '探索'], ['create', '创作'],
+  ];
+  const STATUS_TEXT = { published: '已发布', pending: '待审核', draft: '草稿' };
 
   const msg = (text, ok) =>
     text ? `<p class="acct-msg${ok ? ' ok' : ''}">${esc(text)}</p>` : '';
+
+  const initialOf = (name) => String(name || '成员').trim().charAt(0) || '·';
+
+  const avaHtml = (url, name) => (url
+    ? `<img src="${esc(url)}" alt="" data-fallback="${esc(initialOf(name))}">`
+    : esc(initialOf(name)));
+
+  /* 时间显示：和社区那边一个口径 */
+  const ago = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const h = Math.floor((Date.now() - d.getTime()) / 3600000);
+    if (h < 1) return '刚刚';
+    if (h < 24) return h + ' 小时前';
+    const days = Math.floor(h / 24);
+    if (days === 1) return '昨天';
+    if (days < 30) return days + ' 天前';
+    return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+  };
+
+  /* ---------- 登录 / 注册 / 忘记密码 ---------- */
 
   const loginForm = (err, ok) => `
     <div class="acct-tabs">
@@ -33,7 +69,7 @@
       </label>
       ${mode === 'signup' ? `
       <label class="acct-field"><span>昵称</span>
-        <input name="nickname" type="text" maxlength="16" placeholder="群里怎么叫你就填什么">
+        <input name="nickname" type="text" maxlength="16" placeholder="群里怎么叫你就填什么，之后还能改">
       </label>
       <label class="acct-field"><span>邀请码</span>
         <input name="code" type="text" placeholder="没有码可以先空着，登录后再兑换">
@@ -41,22 +77,95 @@
       <button class="btn btn-primary acct-submit" type="submit">${mode === 'login' ? '登录' : '注册'}</button>
     </form>
     <p class="acct-hint">${mode === 'login'
-      ? '还没账号？点上面的「注册」。'
+      ? '还没账号？点上面的「注册」。忘了密码可以<a href="#" data-mode="reset">重置</a>。'
       : '注册后需要兑换邀请码才能发言、点赞。'}</p>`;
 
-  const memberView = (state) => {
+  const resetForm = (err, ok) => `
+    ${msg(err, false)}${msg(ok, true)}
+    <form id="resetForm">
+      <label class="acct-field"><span>注册用的邮箱</span>
+        <input name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+      </label>
+      <button class="btn btn-primary acct-submit" type="submit">发重置邮件</button>
+    </form>
+    <p class="acct-hint">邮件里点开链接会回到这一页，直接设新密码。没收到就看一眼垃圾箱。
+      <a href="#" data-mode="login">回去登录</a></p>`;
+
+  /* 设置新密码：重置回来、以及登录后主动改，共用一个表单 */
+  const pwdForm = (opts) => `
+    ${opts && opts.err ? msg(opts.err, false) : ''}
+    <p class="acct-msg" id="pwdMsg" hidden></p>
+    <form id="pwdForm">
+      <label class="acct-field"><span>新密码</span>
+        <input name="pwd" type="password" autocomplete="new-password" required minlength="6" placeholder="至少 6 位">
+      </label>
+      <label class="acct-field"><span>再输一遍</span>
+        <input name="pwd2" type="password" autocomplete="new-password" required minlength="6" placeholder="两次要一样">
+      </label>
+      <button class="btn btn-primary acct-submit" type="submit">保存新密码</button>
+    </form>
+    ${opts && opts.cancel ? '<button class="btn btn-ghost acct-submit" id="pwdCancel" type="button" style="margin-top:10px">取消</button>' : ''}`;
+
+  const recoveryView = (state, err) => `
+    <div class="acct-who">
+      <span class="avatar acct-who-ava">${esc(initialOf((state.profile && state.profile.nickname) || '成员'))}</span>
+      <div>
+        <b>设置新密码</b>
+        <small>${esc(state.session.user.email || '')}</small>
+      </div>
+    </div>
+    <p class="acct-hint" style="margin:0 0 14px">链接是有效的，设一个新密码就能继续用了。</p>
+    ${pwdForm({ err })}`;
+
+  /* ---------- 资料编辑：昵称 + 头像，两个状态共用 ---------- */
+
+  const profileBlock = (state) => {
+    const name = (state.profile && state.profile.nickname) || '成员';
+    const url = avaUrl;
+    return `
+      <div class="acct-sep">资料</div>
+      <form id="profileForm">
+        <label class="acct-field"><span>昵称</span>
+          <input name="nickname" type="text" maxlength="16" value="${esc(name)}" placeholder="最多 16 个字">
+        </label>
+        <div class="acct-field">
+          <span>头像</span>
+          <div class="acct-ava-row">
+            <span class="avatar${url ? ' has-skin' : ''} acct-ava" id="avaPrev">${avaHtml(url, name)}</span>
+            <button class="btn btn-ghost acct-mini" type="button" id="avaPick">上传图片</button>
+            <button class="acct-clear" type="button" id="avaClear"${url ? '' : ' hidden'}>用文字</button>
+            <input type="file" id="avaFile" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+          </div>
+          <p class="acct-hint">不传图就显示昵称的第一个字。图会自动缩到 1920 以内。</p>
+          <p class="acct-hint" id="avaMsg" hidden></p>
+        </div>
+        <button class="btn btn-primary acct-submit" type="submit" id="profileSave">保存资料</button>
+      </form>
+      <button class="acct-clear acct-pwd-link" id="pwdBtn" type="button">修改密码</button>`;
+  };
+
+  /* ---------- 我的投稿 ---------- */
+
+  const myPostsBlock = () => `
+    <div class="acct-sep">我的投稿</div>
+    <div class="acct-posts" id="myPosts"><p class="acct-hint">读取中…</p></div>`;
+
+  const memberView = (state, err, ok) => {
     const name = (state.profile && state.profile.nickname) || '成员';
     const email = state.session.user.email || '';
     return `
       <div class="acct-who">
-        <span class="avatar">${esc(name.charAt(0))}</span>
+        <span class="avatar${avaUrl ? ' has-skin' : ''} acct-who-ava">${avaHtml(avaUrl, name)}</span>
         <div>
           <b>${esc(name)}</b>
           <small>${esc(email)}</small>
         </div>
         <span class="acct-state on">已激活</span>
       </div>
-      <p class="acct-hint">可以点赞、投稿和评论了。投稿会先进审核队列。</p>
+      ${msg(err, false)}${msg(ok, true)}
+      <p class="acct-hint">可以点赞、评论和投稿了。投稿会先进审核队列。</p>
+      ${profileBlock(state)}
+      ${myPostsBlock()}
       <a class="btn btn-ghost acct-submit" href="/community/" style="margin-top:16px">去社区 →</a>
       <button class="btn btn-ghost acct-submit" id="logoutBtn" type="button" style="margin-top:10px">退出登录</button>`;
   };
@@ -65,7 +174,7 @@
     const name = (state.profile && state.profile.nickname) || '成员';
     return `
       <div class="acct-who">
-        <span class="avatar">${esc(name.charAt(0))}</span>
+        <span class="avatar${avaUrl ? ' has-skin' : ''} acct-who-ava">${avaHtml(avaUrl, name)}</span>
         <div>
           <b>${esc(name)}</b>
           <small>${esc(state.session.user.email || '')}</small>
@@ -80,12 +189,302 @@
         </label>
         <button class="btn btn-primary acct-submit" type="submit">兑换</button>
       </form>
+      ${profileBlock(state)}
       <button class="btn btn-ghost acct-submit" id="logoutBtn" type="button" style="margin-top:10px">退出登录</button>`;
   };
 
+  /* ---------- 资料编辑的交互 ---------- */
+
+  const bindProfile = () => {
+    const form = document.getElementById('profileForm');
+    if (!form) return;
+
+    const name = () => (window.BZAuth.state.profile && window.BZAuth.state.profile.nickname) || '成员';
+    const prev = document.getElementById('avaPrev');
+    const pick = document.getElementById('avaPick');
+    const file = document.getElementById('avaFile');
+    const clear = document.getElementById('avaClear');
+    const avaMsg = document.getElementById('avaMsg');
+
+    /* 头像相关的提示就地写，不整块重绘——重绘会把刚选的图冲掉 */
+    const avaSay = (text) => {
+      if (!avaMsg) return;
+      avaMsg.textContent = text;
+      avaMsg.hidden = !text;
+    };
+
+    const paint = () => {
+      if (prev) prev.innerHTML = avaHtml(avaUrl, name());
+      document.querySelectorAll('.acct-who-ava').forEach((el) => {
+        el.innerHTML = avaHtml(avaUrl, name());
+      });
+      if (clear) clear.hidden = !avaUrl;
+    };
+    paint();
+
+    if (pick && file) {
+      pick.addEventListener('click', () => { file.value = ''; file.click(); });
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const st = window.BZAuth.state;
+        if (!window.BZUpload || !st.client) { avaSay('上传组件没加载，刷新试试。'); return; }
+        const old = pick.textContent;
+        pick.disabled = true;
+        pick.textContent = '上传中…';
+        try {
+          const { url } = await window.BZUpload.upload(st.client, f);
+          avaUrl = url;
+          avaTouched = true;
+          paint();
+          avaSay('图片传好了，点「保存资料」才生效。');
+        } catch (err) {
+          avaSay(window.BZUpload.hint(err));
+        }
+        pick.disabled = false;
+        pick.textContent = old;
+      });
+    }
+
+    if (clear) {
+      clear.addEventListener('click', () => {
+        avaUrl = '';
+        avaTouched = true;
+        paint();
+        avaSay('改成文字头像了，点「保存资料」才生效。');
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('profileSave');
+      const nick = form.elements.nickname.value;
+      btn.disabled = true;
+      btn.textContent = '保存中…';
+      try {
+        await window.BZAuth.updateProfile({ nickname: nick, avatar_url: avaUrl });
+        avaTouched = false;
+        render('资料已更新。');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '保存资料';
+        flash(err.message);
+      }
+    });
+
+    const pwdBtn = document.getElementById('pwdBtn');
+    if (pwdBtn) {
+      pwdBtn.addEventListener('click', () => { pwdOpen = true; render(); });
+    }
+  };
+
+  /* 设置新密码 / 改密码 */
+  const bindPassword = () => {
+    const form = document.getElementById('pwdForm');
+    if (!form) return;
+
+    const cancel = document.getElementById('pwdCancel');
+    if (cancel) cancel.addEventListener('click', () => { pwdOpen = false; render(); });
+
+    const pwdSay = (text) => {
+      const el = document.getElementById('pwdMsg');
+      if (!el) return;
+      el.textContent = text || '';
+      el.hidden = !text;
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1 = String(form.elements.pwd.value || '');
+      const p2 = String(form.elements.pwd2.value || '');
+      if (p1.length < 6) { pwdSay('密码至少 6 位。'); return; }
+      if (p1 !== p2) { pwdSay('两次输的不一样。'); return; }
+      pwdSay('');
+
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = '保存中…';
+      try {
+        await window.BZAuth.updatePassword(p1);
+        recovering = false;
+        pwdOpen = false;
+        try { history.replaceState(null, '', '/account/'); } catch (err) { /* 忽略 */ }
+        render('密码改好了。');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '保存新密码';
+        pwdSay(err.message);
+      }
+    });
+  };
+
+  /* ---------- 我的投稿：列出 / 改 / 撤 ---------- */
+
+  const bindMyPosts = async () => {
+    const box = document.getElementById('myPosts');
+    if (!box || !window.BZAuth) return;
+    const st = window.BZAuth.state;
+    if (!st.session) return;
+
+    const load = async () => {
+      box.innerHTML = '<p class="acct-hint">读取中…</p>';
+      let rows = [];
+      try {
+        const res = await st.client
+          .from('posts')
+          .select('id,title,body,category,cover_url,status,created_at')
+          .eq('author_id', st.session.user.id)
+          .order('created_at', { ascending: false });
+        if (res.error) throw res.error;
+        rows = res.data || [];
+      } catch (err) {
+        box.innerHTML = `<p class="acct-hint">读不到你的投稿：${esc(err.message)}</p>`;
+        return;
+      }
+
+      if (!rows.length) {
+        box.innerHTML = '<p class="acct-hint">还没投过稿。去社区点右上角「＋ 发布」写一条。</p>';
+        return;
+      }
+
+      box.innerHTML = rows.map((r) => {
+        const canEdit = r.status === 'pending' || r.status === 'draft';
+        return `<div class="ap-row" data-id="${esc(r.id)}">
+          <div class="ap-main">
+            <b>${esc(r.title || '（无标题）')}</b>
+            <small>${esc(STATUS_TEXT[r.status] || r.status)} · ${esc(ago(r.created_at))}</small>
+          </div>
+          <div class="ap-ops">
+            ${r.status === 'published' ? `<a href="/p/?id=${esc(r.id)}" target="_blank" rel="noopener">看</a>` : ''}
+            ${canEdit ? '<button data-edit-post type="button">编辑</button>' : ''}
+            <button class="danger" data-del-post type="button">${r.status === 'published' ? '撤回' : '删除'}</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('.ap-row').forEach((row) => {
+        const data = rows.find((r) => r.id === row.dataset.id);
+        const edit = row.querySelector('[data-edit-post]');
+        const del = row.querySelector('[data-del-post]');
+
+        if (edit) edit.addEventListener('click', () => editor(data));
+        if (del) del.addEventListener('click', async () => {
+          const word = data.status === 'published' ? '撤回' : '删除';
+          const tail = data.status === 'published' ? '撤回后会从社区里消失，也找不回来了。' : '';
+          if (!confirm(`确定${word}「${data.title || '这一条'}」？${tail}`)) return;
+          const { error } = await st.client.from('posts').delete().eq('id', data.id);
+          if (error) { flash('没成功：' + error.message); return; }
+          render(word === '撤回' ? '已撤回。' : '已删除。');
+        });
+      });
+    };
+
+    const editor = (row) => {
+      postCat = row.category || 'daily';
+      box.innerHTML = `
+        <form class="acct-post-form" id="postForm">
+          <label class="acct-field"><span>标题</span>
+            <input name="title" type="text" maxlength="60" required value="${esc(row.title || '')}">
+          </label>
+          <div class="acct-field">
+            <span>分类</span>
+            <div class="pm-cats">
+              ${CATS.map(([v, l]) => `<button type="button" class="chip${v === postCat ? ' is-on' : ''}" data-cat="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <label class="acct-field"><span>正文</span>
+            <textarea name="body" rows="9" placeholder="图片可以插进正文里">${esc(row.body || '')}</textarea>
+          </label>
+          <div class="acct-post-bar">
+            <button class="btn btn-ghost acct-mini" type="button" id="postImg">插入图片</button>
+            <span class="acct-hint" style="margin:0">插进去的位置就是显示的位置</span>
+            <input type="file" id="postImgFile" accept="image/*" hidden>
+          </div>
+          <label class="acct-field"><span>封面图（可选）</span>
+            <input name="cover_url" type="text" value="${esc(row.cover_url || '')}" placeholder="留空就没有封面">
+          </label>
+          <p class="acct-msg" id="postMsg" hidden></p>
+          <div class="acct-post-actions">
+            <button class="btn btn-ghost" type="button" id="postCancel">取消</button>
+            <button class="btn btn-primary" type="submit" id="postSave">保存修改</button>
+          </div>
+          <p class="acct-hint">改完还是待审核状态，管理员重新过一遍才会出现。</p>
+        </form>`;
+
+      const form = document.getElementById('postForm');
+      const ta = form.elements.body;
+      const postSay = (text) => {
+        const el = document.getElementById('postMsg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.hidden = !text;
+      };
+
+      form.querySelectorAll('.pm-cats .chip').forEach((c) => {
+        c.addEventListener('click', () => {
+          postCat = c.dataset.cat;
+          form.querySelectorAll('.pm-cats .chip').forEach((x) => x.classList.toggle('is-on', x === c));
+        });
+      });
+
+      document.getElementById('postCancel').addEventListener('click', () => load());
+
+      const imgBtn = document.getElementById('postImg');
+      const imgFile = document.getElementById('postImgFile');
+      imgBtn.addEventListener('click', () => { imgFile.value = ''; imgFile.click(); });
+      imgFile.addEventListener('change', async () => {
+        const f = imgFile.files && imgFile.files[0];
+        if (!f || !window.BZUpload) return;
+        const old = imgBtn.textContent;
+        imgBtn.disabled = true;
+        imgBtn.textContent = '上传中…';
+        try {
+          const { url, name } = await window.BZUpload.upload(st.client, f);
+          const alt = String(name || '').replace(/\.[^.]+$/, '') || '图片';
+          const snippet = `\n\n![${alt}](${url})\n\n`;
+          const at = ta.selectionStart || ta.value.length;
+          ta.value = ta.value.slice(0, at) + snippet + ta.value.slice(at);
+          ta.selectionStart = ta.selectionEnd = at + snippet.length;
+        } catch (err) {
+          postSay(window.BZUpload.hint(err));
+        }
+        imgBtn.disabled = false;
+        imgBtn.textContent = old;
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = form.elements.title.value.trim();
+        const body = ta.value.trim();
+        if (!title || !body) { postSay('标题和正文都不能空着。'); return; }
+        const btn = document.getElementById('postSave');
+        btn.disabled = true;
+        btn.textContent = '保存中…';
+        const { error } = await st.client.from('posts').update({
+          title,
+          body,
+          category: postCat,
+          cover_url: form.elements.cover_url.value.trim() || null,
+        }).eq('id', row.id);
+        if (error) {
+          btn.disabled = false;
+          btn.textContent = '保存修改';
+          postSay('没保存成功：' + error.message);
+          return;
+        }
+        render('改好了，还是待审状态。');
+      });
+    };
+
+    load();
+  };
+
+  /* ---------- 登录 / 兑换 / 退出 ---------- */
+
   const bind = () => {
     root.querySelectorAll('[data-mode]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
         mode = b.dataset.mode;
         render();
       });
@@ -120,6 +519,26 @@
       });
     }
 
+    const reset = document.getElementById('resetForm');
+    if (reset) {
+      reset.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = reset.querySelector('button[type="submit"]');
+        const email = String(new FormData(reset).get('email') || '').trim();
+        if (!email) return;
+        btn.disabled = true;
+        btn.textContent = '发送中…';
+        try {
+          await window.BZAuth.resetPassword(email);
+          render('重置邮件发出去了，去邮箱点链接。没收到就看看垃圾箱。');
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = '发重置邮件';
+          flash(err.message);
+        }
+      });
+    }
+
     const codeForm = document.getElementById('codeForm');
     if (codeForm) {
       codeForm.addEventListener('submit', async (e) => {
@@ -139,15 +558,24 @@
       });
     }
 
+    bindProfile();
+    bindPassword();
+    bindMyPosts();
+
     const out = document.getElementById('logoutBtn');
     if (out) {
       out.addEventListener('click', async () => {
         await window.BZAuth.logout();
         mode = 'login';
+        avaUrl = '';
+        avaTouched = false;
+        pwdOpen = false;
         render();
       });
     }
   };
+
+  /* ---------- 渲染 ---------- */
 
   let pendingMsg = '';
   const flash = (text, ok) => {
@@ -158,16 +586,32 @@
 
   const render = (okText) => {
     const st = window.BZAuth.state;
-    if (!st.client) {
+    // 注意：匿名访问时 client 是 null（SDK 还没下载），这不等于没配置
+    if (window.BZAuth.configured === false) {
       root.innerHTML = `<div class="acct-card"><p class="acct-hint">后端没配置，账号功能暂时不可用。</p></div>`;
       return;
     }
-    if (!st.session) {
-      root.innerHTML = `<div class="acct-card">${loginForm(pendingMsg, okText)}</div>`;
+    if (st.session) {
+      // 没动过头像就跟服务端那份保持一致，动过就别覆盖
+      if (!avaTouched) avaUrl = (st.profile && st.profile.avatar_url) || '';
+    }
+
+    if (recovering && st.session) {
+      root.innerHTML = `<div class="acct-card">${recoveryView(st, pendingMsg)}</div>`;
+    } else if (!st.session) {
+      root.innerHTML = `<div class="acct-card">${mode === 'reset'
+        ? resetForm(pendingMsg, okText)
+        : loginForm(pendingMsg, okText)}</div>`;
+    } else if (pwdOpen) {
+      root.innerHTML = `<div class="acct-card">
+        ${msg(pendingMsg, false)}${msg(okText, true)}
+        <div class="acct-sep" style="margin-top:0;border-top:0;padding-top:0">修改密码</div>
+        ${pwdForm({ cancel: true })}
+      </div>`;
     } else if (!window.BZAuth.isMember()) {
       root.innerHTML = `<div class="acct-card">${pendingView(st, pendingMsg, okText)}</div>`;
     } else {
-      root.innerHTML = `<div class="acct-card">${memberView(st)}</div>`;
+      root.innerHTML = `<div class="acct-card">${memberView(st, pendingMsg, okText)}</div>`;
     }
     pendingMsg = '';
     bind();
@@ -179,9 +623,12 @@
   }
 
   window.BZAuth.ready.then(() => {
+    const st = window.BZAuth.state;
+    avaUrl = (st.profile && st.profile.avatar_url) || '';
     render();
-    window.BZAuth.onChange((st) => {
-      if (st.client) render();
+    window.BZAuth.onChange((s) => {
+      if (!s.client) return;
+      render();
     });
   });
 })();

@@ -7,9 +7,21 @@
 <meta name="description" content="白鹭洲长期开放招募：报名、交作品、聊一聊、见习转正。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=20261201n">
+<link rel="stylesheet" href="/assets/style.css?v=4c1407b6">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
 <script>document.documentElement.className += ' js';</script>
+
+  <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
+  <meta property="og:site_name" content="白鹭洲">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="加入 · 白鹭洲">
+  <meta property="og:description" content="白鹭洲长期开放招募：报名、交作品、聊一聊、见习转正。">
+  <meta property="og:url" content="https://bailuzhou.top/join/">
+  <meta property="og:image" content="https://bailuzhou.top/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://bailuzhou.top/join/">
 </head>
 <body>
 
@@ -88,15 +100,39 @@
     <aside class="apply-card" data-reveal style="--d:120ms">
       <div class="t-k" data-copy="join.apply.label">APPLY</div>
       <h3 data-copy="join.apply.title">现在报名</h3>
-      <p data-copy="join.apply.desc">点下面的按钮进群，群公告里有报名表。进群先别急着说话，把公告看完，能少问很多问题。</p>
-      <a class="btn btn-primary" href="#" data-copy="join.apply.btn" data-copy-href="join.apply.href">
-        进群 / 填表
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      <div class="apply-meta" data-copy-list="join.apply.meta" data-copy-render="apply-meta">
-        <span>群号 / 链接：待填</span>
-        <span>报名表：待填</span>
+      <p data-copy="join.apply.form_desc">填一份很短的报名表：你是谁、会什么、想做什么。五分钟能填完，不用写小作文。填完我们会主动找你。</p>
+
+      <form id="joinForm" class="join-form" novalidate>
+        <label>
+          <span>怎么称呼你</span>
+          <input name="name" type="text" maxlength="40" required placeholder="游戏 ID，或者群里叫的名字">
+        </label>
+        <label>
+          <span>正版 ID（可选）</span>
+          <input name="mc_id" type="text" maxlength="40" placeholder="填了方便看皮肤">
+        </label>
+        <label>
+          <span>怎么找到你</span>
+          <input name="contact" type="text" maxlength="200" placeholder="QQ / 微信 / 邮箱都行">
+        </label>
+        <label>
+          <span>想做什么</span>
+          <textarea name="about" rows="4" maxlength="2000" placeholder="想盖什么、会什么、想学什么，两三句就够"></textarea>
+        </label>
+        <!-- 防机器人：真人不填这一格，填了就不提交 -->
+        <div class="join-hp" aria-hidden="true">
+          <label>网站<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <button class="btn btn-primary join-submit" type="submit" id="joinSubmit">提交报名</button>
+        <p class="join-msg" id="joinMsg" hidden></p>
+      </form>
+
+      <a class="apply-alt" href="#" id="joinAlt" hidden>或者直接进群说一声 →</a>
+
+      <div class="apply-meta" data-copy-list="join.apply.notes" data-copy-render="apply-meta">
         <span>一般 3 天内回复</span>
+        <span>不看作品完成度</span>
+        <span>长期开放</span>
       </div>
     </aside>
 
@@ -164,8 +200,9 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=20261201n" defer></script>
-<script src="/assets/backend-config.js?v=20261201n" defer></script>
-<script src="/assets/site-data.js?v=20261201n" defer></script>
+<script src="/assets/app.js?v=4c1407b6" defer></script>
+<script src="/assets/backend-config.js?v=4c1407b6" defer></script>
+<script src="/assets/site-data.js?v=4c1407b6" defer></script>
+<script src="/assets/join.js?v=4c1407b6" defer></script>
 </body>
 </html>
