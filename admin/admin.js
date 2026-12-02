@@ -55,6 +55,7 @@
     { v: 'open', l: '待处理' },
     { v: 'doing', l: '沟通中' },
     { v: 'done', l: '已处理' },
+    { v: 'archived', l: '已封存' },
   ];
   const OPT_COMMENT_STATUS = [
     { v: 'visible', l: '正常' },
@@ -89,7 +90,9 @@
       table: 'articles',
       titleField: 'title',
       preview: 'article',
-      desc: '社区页「文章」里的长内容，原来博客那批。',
+      reviewOnly: true,
+      noCreate: true,
+      desc: '社区页「文章」里的长内容。后台只做审核与删除，不能改正文；需要改稿请让作者处理。',
       order: { col: 'published_on', asc: false },
       fields: [
         { k: 'title', label: '标题', type: 'text', span: 2, required: true },
@@ -221,8 +224,9 @@
       table: 'comments',
       titleField: 'author_name',
       noCreate: true,
+      reviewOnly: true,
       pendingStatus: '__none',
-      desc: '帖子下面的评论。拿不准就先「隐藏」，帖子上立刻不显示，随时能改回正常；确定是垃圾就直接删。',
+      desc: '帖子下面的评论。只做审核与删除，不能改内容；拿不准就先「隐藏」，确定是垃圾就直接删。',
       order: { col: 'created_at', asc: false },
       rowSub: (r) => r.body,
       rowLink: (r) => (r.post_id ? '/p/?id=' + r.post_id + '#comments' : ''),
@@ -240,7 +244,7 @@
       table: 'applications',
       titleField: 'name',
       pendingStatus: 'open',
-      desc: '加入页报名表收上来的东西。处理完把状态改成「已处理」，人还在表里留着。',
+      desc: '加入页报名表收上来的东西。处理完标「已处理」；确认不用再跟进就「封存」，会收进列表底部的存档里，不再占位置。',
       order: { col: 'created_at', asc: false },
       fields: [
         { k: 'name', label: '称呼', type: 'text', required: true },
@@ -631,8 +635,12 @@
     await Promise.all(
       COLLECTIONS.map(async (c) => {
         const pendStatus = c.pendingStatus || 'pending';
+        // 报名封存后不算在册数里，概览和侧栏的数字都不再算它
+        const totalQ = c.key === 'applications'
+          ? sb.from(c.table).select('*', { count: 'exact', head: true }).neq('status', 'archived')
+          : sb.from(c.table).select('*', { count: 'exact', head: true });
         const [total, pend] = await Promise.all([
-          sb.from(c.table).select('*', { count: 'exact', head: true }),
+          totalQ,
           sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', pendStatus),
         ]);
         COUNTS[c.key] = {
@@ -705,7 +713,7 @@
     $('#viewSub').textContent = key === 'settings'
       ? '全站页面上那些字都在这里改。存了之后刷新前台就能看到。'
       : (c.desc || '');
-    $('#newBtn').hidden = key === 'settings' || !!c.noCreate;
+    $('#newBtn').hidden = key === 'settings' || !!c.noCreate || !!c.reviewOnly;
     if (key === 'settings') {
       renderSettings();
     } else {
@@ -804,7 +812,7 @@
         const { error: e2 } = await sb.from('applications')
           .update({ status: 'done' }).eq('id', b.dataset.appDone);
         if (e2) return statusbar('没改成：' + e2.message);
-        statusbar('已标记为处理完');
+        statusbar('已标记为处理完；要收起来可去「加入报名」点封存');
         loadCounts();
         renderOverview();
       }));
@@ -822,8 +830,10 @@
       b.addEventListener('click', () => {
         const [table, id] = b.dataset.reviewEdit.split('|');
         const c = collOf(table);
+        if (!c) return;
+        if (c.reviewOnly) { renderReview(c, id); return; }
         const row = cache[table] && cache[table].find((r) => r.id === id);
-        if (c && row) { currentKey = table; renderForm(c, row); }
+        if (row) { currentKey = table; renderForm(c, row); }
         else open(table);
       }));
   }
@@ -837,6 +847,7 @@
     open: ['待处理', 'pend'],
     doing: ['沟通中', 'on'],
     done: ['已处理', ''],
+    archived: ['已封存', ''],
     visible: ['正常', 'on'],
     hidden: ['已隐藏', 'pend'],
   };
@@ -857,13 +868,23 @@
           title="点一下换一个状态">${label}</button>`
       : `<span class="pill ${cls} is-static">${label}</span>`;
     const link = c.rowLink ? c.rowLink(row) : '';
+    const viewBtn = c.reviewOnly
+      ? `<button data-view="${row.id}" type="button">查看</button>`
+      : `<button data-edit="${row.id}" type="button">编辑</button>`;
+    const archiveBtn = c.key === 'applications' && row.status === 'done'
+      ? `<button data-archive="${row.id}" type="button">封存</button>`
+      : '';
+    const unarchiveBtn = c.key === 'applications' && row.status === 'archived'
+      ? `<button data-unarchive="${row.id}" type="button">解封</button>`
+      : '';
     return `<div class="row" data-id="${row.id}">
         <div class="t"><b>${esc(title)}</b><small>${esc(String(sub).slice(0, 70))}</small></div>
         ${toggle}
         <span class="when">${esc(when)}</span>
         <div class="ops">
           ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(c.linkText || '打开')}</a>` : ''}
-          <button data-edit="${row.id}" type="button">编辑</button>
+          ${viewBtn}
+          ${archiveBtn}${unarchiveBtn}
           <button class="del" data-del="${row.id}" type="button">删除</button>
         </div>
       </div>`;
@@ -879,23 +900,34 @@
       return;
     }
     cache[c.table] = data;
+    // 报名封存后收进底部存档，不占主列表的位置
+    const archivedRows = c.key === 'applications'
+      ? data.filter((r) => r.status === 'archived')
+      : [];
+    const listRows = c.key === 'applications'
+      ? data.filter((r) => r.status !== 'archived')
+      : data;
+
     const badge = $(`[data-count="${c.key}"]`);
     if (badge && !badge.classList.contains('warn')) {
-      badge.textContent = data.length ? String(data.length) : '';
+      badge.textContent = listRows.length ? String(listRows.length) : '';
     }
 
-    if (!data.length) {
+    if (!listRows.length && !archivedRows.length) {
       $('#view').innerHTML = `<div class="empty">${c.noCreate
         ? '这里还什么都没有。'
         : '还没有内容。点右上角「＋ 新建」写第一条。'}</div>`;
       return;
     }
 
-    if (c.groupBy) {
+    let mainHtml = '';
+    if (!listRows.length) {
+      mainHtml = '<div class="empty">没有待跟进的了，封存的记录在下面。</div>';
+    } else if (c.groupBy) {
       const opts = c.groupOptions || [];
       const known = new Set(opts.map((o) => o.v));
       const blocks = opts
-        .map((o) => ({ o, rows: data.filter((r) => (r[c.groupBy] || '') === o.v) }))
+        .map((o) => ({ o, rows: listRows.filter((r) => (r[c.groupBy] || '') === o.v) }))
         .filter((g) => g.rows.length)
         .map((g) => `<section class="grp-block">
             <div class="rg-head">
@@ -907,7 +939,7 @@
           </section>`);
 
       // 分组值对不上任何一段的老数据，单独捞出来，别让它凭空消失
-      const rest = data.filter((r) => !known.has(r[c.groupBy] || ''));
+      const rest = listRows.filter((r) => !known.has(r[c.groupBy] || ''));
       if (rest.length) {
         blocks.push(`<section class="grp-block is-orphan">
             <div class="rg-head">
@@ -918,16 +950,30 @@
             <div class="rows">${rest.map((r) => rowHtml(c, r)).join('')}</div>
           </section>`);
       }
-      $('#view').innerHTML = blocks.join('');
+      mainHtml = blocks.join('');
     } else {
-      $('#view').innerHTML = `<div class="rows">${data.map((r) => rowHtml(c, r)).join('')}</div>`;
+      mainHtml = `<div class="rows">${listRows.map((r) => rowHtml(c, r)).join('')}</div>`;
     }
+
+    const archiveHtml = archivedRows.length
+      ? `<details class="archived-box">
+          <summary>已封存 ${archivedRows.length} 条</summary>
+          <div class="rows">${archivedRows.map((r) => rowHtml(c, r)).join('')}</div>
+        </details>`
+      : '';
+
+    $('#view').innerHTML = mainHtml + archiveHtml;
 
     const find = (id) => data.find((r) => r.id === id);
 
     $$('[data-edit]', $('#view')).forEach((b) => b.addEventListener('click', () => {
       const row = find(b.dataset.edit);
       if (row) renderForm(c, row);
+    }));
+
+    $$('[data-view]', $('#view')).forEach((b) => b.addEventListener('click', () => {
+      const row = find(b.dataset.view);
+      if (row) renderReview(c, row);
     }));
 
     $$('[data-add-grp]', $('#view')).forEach((b) => b.addEventListener('click', () => {
@@ -956,6 +1002,116 @@
       loadCounts();
       renderList(c);
     }));
+
+    const setAppStatus = async (id, next, message) => {
+      const { error: e2 } = await sb.from('applications').update({ status: next }).eq('id', id);
+      if (e2) return statusbar('没改成：' + e2.message);
+      statusbar(message);
+      loadCounts();
+      renderList(c);
+    };
+
+    $$('[data-archive]', $('#view')).forEach((b) => b.addEventListener('click', () =>
+      setAppStatus(b.dataset.archive, 'archived', '已封存，收进底部存档')));
+
+    $$('[data-unarchive]', $('#view')).forEach((b) => b.addEventListener('click', () =>
+      setAppStatus(b.dataset.unarchive, 'done', '已解封，放回已处理')));
+  }
+
+  /* ---------- 只读审核：文章 / 评论 ----------
+     后台对这两张表只有审核和删除权限，正文一律不许改。 */
+  async function renderReview(c, row) {
+    const id = typeof row === 'string' ? row : (row && row.id);
+    let data = row && typeof row === 'object' ? row : null;
+    if (!data) {
+      const { data: fetched, error } = await sb.from(c.table).select('*').eq('id', id).maybeSingle();
+      if (error || !fetched) {
+        statusbar('读不到这一条：' + (error ? error.message : '可能已经被删除'));
+        return;
+      }
+      data = fetched;
+    }
+
+    currentKey = c.key;
+    markNav(c.key);
+    editingId = null;
+    $('#viewTitle').textContent = '查看' + c.label;
+    $('#viewSub').textContent = '只读审核：可以决定状态或删除，内容不能在这里修改。';
+    $('#newBtn').hidden = true;
+
+    const [label, cls] = STATUS_LABEL[data.status] || STATUS_LABEL.draft;
+    let meta = '';
+    let body = '';
+    let actions = '';
+
+    if (c.key === 'articles') {
+      meta = [
+        PV_KIND[data.kind] || '随笔',
+        data.author_name,
+        data.published_on,
+        data.read_minutes ? data.read_minutes + ' 分钟' : '',
+      ].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+      body = '<div class="review-body">' + (md(data.body || '') || '<p class="muted">（正文是空的）</p>') + '</div>';
+      actions = `
+        <button class="ok" type="button" data-set-status="published">通过并发布</button>
+        <button type="button" data-set-status="draft">退回草稿</button>
+        <button class="btn-ghost" type="button" data-review-pv>预览</button>`;
+    } else {
+      meta = [
+        data.author_name || '匿名',
+        data.created_at ? String(data.created_at).slice(0, 16).replace('T', ' ') : '',
+      ].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+      body = '<div class="review-comment">' + esc(data.body || '（空评论）') + '</div>';
+      actions = `
+        <button class="ok" type="button" data-set-status="visible">恢复正常</button>
+        <button type="button" data-set-status="hidden">隐藏这条</button>
+        ${data.post_id ? `<a class="btn-ghost" href="/p/?id=${encodeURIComponent(data.post_id)}#comments" target="_blank" rel="noopener">看原帖</a>` : ''}`;
+    }
+
+    $('#view').innerHTML = `
+      <article class="review-detail">
+        <div class="rd-head">
+          <h2>${esc(c.key === 'articles' ? (data.title || '（未命名）') : (data.author_name || '匿名评论'))}</h2>
+          <span class="pill ${cls} is-static">${esc(label)}</span>
+        </div>
+        <div class="rd-meta">${meta}</div>
+        ${c.key === 'articles' && data.excerpt ? `<p class="rd-excerpt">${esc(data.excerpt)}</p>` : ''}
+        ${body}
+        <div class="rd-actions">
+          ${actions}
+          <span class="spacer"></span>
+          <button class="danger" type="button" data-review-del>删除${c.key === 'articles' ? '文章' : '评论'}</button>
+          <button class="btn-ghost" type="button" data-review-back>返回列表</button>
+        </div>
+      </article>`;
+
+    const back = () => open(c.key);
+    $('[data-review-back]').addEventListener('click', back);
+
+    $('[data-review-pv]')?.addEventListener('click', () =>
+      openPreview('文章 · 前台预览', pvArticle(data)));
+
+    $$('[data-set-status]', $('#view')).forEach((b) => b.addEventListener('click', async () => {
+      const next = b.dataset.setStatus;
+      const { error } = await sb.from(c.table).update({ status: next }).eq('id', data.id);
+      if (error) return statusbar('没改成：' + error.message);
+      statusbar('已改为「' + ((STATUS_LABEL[next] || ['已更新'])[0]) + '」');
+      data.status = next;
+      loadCounts();
+      renderReview(c, data);
+    }));
+
+    $('[data-review-del]').addEventListener('click', async () => {
+      const what = c.key === 'articles'
+        ? `文章「${data.title || '这一篇'}」`
+        : `这条评论（${data.author_name || '匿名'}）`;
+      if (!confirm(`删除${what}？删了不能恢复。`)) return;
+      const { error } = await sb.from(c.table).delete().eq('id', data.id);
+      if (error) return statusbar('删除失败：' + error.message);
+      statusbar('已删除');
+      loadCounts();
+      open(c.key);
+    });
   }
 
   /* ---------- 正文：轻量 markdown 渲染（预览用） ---------- */
@@ -1553,6 +1709,8 @@
   }
 
   function renderForm(c, row) {
+    // 文章和评论在后台是只读的，任何入口都不该落到编辑表单
+    if (c.reviewOnly) { renderReview(c, row); return; }
     const isNew = !row;
     const data = row || { ...NEW_DEFAULTS };
     editingId = isNew ? null : row.id;

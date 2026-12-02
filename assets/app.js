@@ -212,12 +212,19 @@
     const setOpen = (open) => {
       drawer.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', String(open));
+      document.body.classList.toggle('is-nav-open', open);
     };
     toggle.addEventListener('click', () => {
       setOpen(!drawer.classList.contains('is-open'));
     });
     drawer.querySelectorAll('a').forEach((a) => {
       a.addEventListener('click', () => setOpen(false));
+    });
+    // 点抽屉外面就收起，手机上不用再去找右上角
+    document.addEventListener('click', (e) => {
+      if (!drawer.classList.contains('is-open')) return;
+      if (e.target.closest('#navDrawer') || e.target.closest('#navToggle')) return;
+      setOpen(false);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && drawer.classList.contains('is-open')) setOpen(false);
