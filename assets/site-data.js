@@ -119,9 +119,57 @@
     else document.addEventListener('bz:ready', show, { once: true });
   };
 
+  /* 关于页章节：按数据里的顺序和内容类型整段生成。
+     后台删掉一章、或把一章改成表格 / 分组，都不会留下空标题或旧兜底文字。 */
+  const chapterHtml = (ch, i) => {
+    if (!ch || typeof ch !== 'object') return '';
+    const hasBlocks = Array.isArray(ch.blocks) && ch.blocks.length;
+    const hasRoles = Array.isArray(ch.roles) && ch.roles.length;
+    const hasFacts = Array.isArray(ch.facts) && ch.facts.length;
+
+    let body = '';
+    let anchor = '';
+    if (hasBlocks) {
+      body = '<div class="prose" data-reveal style="--d:100ms">'
+        + LIST_RENDER['prose-blocks'](ch.blocks) + '</div>';
+    } else if (hasRoles) {
+      body = '<div class="roles" data-reveal style="--d:100ms">'
+        + LIST_RENDER.roles(ch.roles) + '</div>';
+      anchor = ' id="roles"';
+    } else if (hasFacts) {
+      body = '<dl class="facts" data-reveal style="--d:100ms">'
+        + LIST_RENDER['dl-facts'](ch.facts) + '</dl>';
+    }
+
+    // 没有任何内容的章节整节不显示，不留一个空标题
+    if (!body) return '';
+
+    const no = ch.no || String(i + 1).padStart(2, '0');
+    return `<section class="chapter"${anchor}>
+      <div class="wrap chapter-grid">
+        <div class="chapter-head" data-reveal>
+          <div class="chapter-no">${esc(no)}</div>
+          <h2>${esc(ch.title || '')}</h2>
+          ${ch.note ? `<p class="note">${esc(ch.note)}</p>` : ''}
+        </div>
+        ${body}
+      </div>
+    </section>`;
+  };
+
+  const applyChapters = () => {
+    const host = document.querySelector('[data-copy-chapters]');
+    if (!host) return false;
+    const chapters = copyGet(host.dataset.copyChapters);
+    if (!Array.isArray(chapters)) return false;
+    host.innerHTML = chapters.map(chapterHtml).join('');
+    reveal(host);
+    return true;
+  };
+
   function applyCopy() {
     if (!Object.keys(COPY).length) return false;
-    let touched = false;
+    let touched = applyChapters();
 
     document.querySelectorAll('[data-copy]').forEach((el) => {
       const v = copyGet(el.dataset.copy);
@@ -145,14 +193,31 @@
     document.querySelectorAll('[data-copy-list]').forEach((el) => {
       const items = copyGet(el.dataset.copyList);
       const fn = LIST_RENDER[el.dataset.copyRender || ''];
-      if (!fn || !Array.isArray(items)) return;
+      if (!fn) return;
+
+      const chapter = el.closest('.chapter');
+      const path = el.dataset.copyList.split('.');
+      const rootPath = path.slice(0, -2).join('.');
+      const rootVal = copyGet(rootPath);
+
+      if (!Array.isArray(items)) {
+        // 关于页的章节被整段删掉时，标题和说明不能只靠兜底文字继续显示。
+        // 只在章节数据本身还在、但这个章节 / 列表没了的情况下藏整节；
+        // 整组文案都没配（老库）时仍保留页面里写好的兜底内容。
+        if (chapter && rootVal !== undefined) chapter.hidden = true;
+        return;
+      }
+
       el.innerHTML = fn(items);
       if (!items.length) {
         // 列表被清空时只藏最小的一块，别连坐：join 的报名须知清空过，
         // closest('.section') 一度把四步和整张报名表都藏没了。
-        // 注意候选里不能放 .apply-card 这种「父容器」——notes 空了只会藏掉小字行自己。
-        (el.closest('.rail-card, .faq, .path') || el).hidden = true;
+        // 章节正文清空则整节收起，免得只剩一个空标题。
+        if (chapter) chapter.hidden = true;
+        else (el.closest('.rail-card, .faq, .path') || el).hidden = true;
       } else {
+        if (chapter) chapter.hidden = false;
+        el.hidden = false;
         reveal(el);
       }
       touched = true;
