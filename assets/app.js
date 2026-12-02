@@ -841,18 +841,24 @@
     else if (month === 12 || month === 1) kind = 'snow';
     if (!kind) return;
 
-    const count = window.innerWidth < 720 ? 8 : 12;
+    const count = window.innerWidth < 720 ? 14 : 22;
+    const size = {
+      ember: () => 3 + Math.random() * 3,
+      petal: () => 5 + Math.random() * 4,
+      leaf: () => 5 + Math.random() * 4.5,
+      snow: () => 3.5 + Math.random() * 3.5,
+    }[kind];
     const box = document.createElement('div');
     box.className = 'ambient ambient-' + kind;
     box.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < count; i++) {
       const dot = document.createElement('i');
       dot.style.left = (3 + Math.random() * 94).toFixed(2) + 'vw';
-      dot.style.width = dot.style.height = (3 + Math.random() * 3.5).toFixed(1) + 'px';
-      dot.style.setProperty('--dx', ((Math.random() * 2 - 1) * 70).toFixed(0) + 'px');
-      dot.style.setProperty('--o', (0.18 + Math.random() * 0.2).toFixed(2));
-      dot.style.animationDuration = (14 + Math.random() * 18).toFixed(1) + 's';
-      dot.style.animationDelay = (-Math.random() * 30).toFixed(1) + 's';
+      dot.style.width = dot.style.height = size().toFixed(1) + 'px';
+      dot.style.setProperty('--dx', ((Math.random() * 2 - 1) * 110).toFixed(0) + 'px');
+      dot.style.setProperty('--o', (0.32 + Math.random() * 0.3).toFixed(2));
+      dot.style.animationDuration = (12 + Math.random() * 16).toFixed(1) + 's';
+      dot.style.animationDelay = (-Math.random() * 34).toFixed(1) + 's';
       box.appendChild(dot);
     }
     document.body.appendChild(box);

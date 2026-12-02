@@ -70,14 +70,14 @@
   --dur-slow: 700ms;
 
   /* 时段环境光：只影响页面顶部的两团背景光 */
-  --amb-a: rgba(61, 76, 138, 0.07);
-  --amb-b: rgba(31, 111, 107, 0.07);
+  --amb-a: rgba(61, 76, 138, 0.13);
+  --amb-b: rgba(31, 111, 107, 0.11);
 }
 
-html[data-daypart="dawn"] { --amb-a: rgba(92, 124, 172, 0.1); --amb-b: rgba(202, 152, 148, 0.07); }
-html[data-daypart="day"] { --amb-a: rgba(61, 76, 138, 0.07); --amb-b: rgba(31, 111, 107, 0.07); }
-html[data-daypart="dusk"] { --amb-a: rgba(176, 120, 90, 0.1); --amb-b: rgba(61, 76, 138, 0.08); }
-html[data-daypart="night"] { --amb-a: rgba(61, 76, 138, 0.14); --amb-b: rgba(31, 111, 107, 0.11); }
+html[data-daypart="dawn"] { --amb-a: rgba(92, 124, 172, 0.2); --amb-b: rgba(202, 140, 130, 0.14); }
+html[data-daypart="day"] { --amb-a: rgba(61, 76, 138, 0.13); --amb-b: rgba(31, 111, 107, 0.11); }
+html[data-daypart="dusk"] { --amb-a: rgba(190, 112, 70, 0.2); --amb-b: rgba(61, 76, 138, 0.15); }
+html[data-daypart="night"] { --amb-a: rgba(56, 70, 136, 0.26); --amb-b: rgba(31, 111, 107, 0.19); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -114,13 +114,20 @@ body::after {
   content: "";
   position: fixed;
   inset: 0 0 auto 0;
-  height: 60vh;
+  height: 72vh;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(760px 400px at 16% -14%, var(--amb-a), transparent 68%),
-    radial-gradient(660px 360px at 88% -8%, var(--amb-b), transparent 68%);
+    radial-gradient(980px 560px at 12% -18%, var(--amb-a), transparent 66%),
+    radial-gradient(860px 500px at 92% -10%, var(--amb-b), transparent 66%);
+  transform-origin: 50% 0;
+  animation: amb-drift 26s ease-in-out infinite alternate;
 }
+@keyframes amb-drift {
+  from { transform: translate3d(-1.4%, 0, 0) scale(1.03); }
+  to { transform: translate3d(1.4%, 0, 0) scale(1.09); }
+}
+html.is-tab-hidden body::after { animation-play-state: paused; }
 
 .wrap {
   width: min(var(--maxw), calc(100% - var(--gut) * 2));
@@ -2085,6 +2092,7 @@ h3 { font-size: 19px; line-height: 1.5; }
   .badge i { animation: none; }
   .masthead { transform: none; }
   .mast-ghost-track { animation: none; }
+  body::after { animation: none; }
   .plate::before { transform: none; transition: none; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
@@ -3929,15 +3937,24 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   animation-iteration-count: infinite;
 }
 .ambient-snow i {
-  background: rgba(116, 142, 170, 0.4);
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.32);
+  background: rgba(100, 132, 168, 0.58);
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.55), 0 0 10px rgba(110, 142, 182, 0.28);
 }
-.ambient-petal i { background: rgba(196, 142, 150, 0.34); border-radius: 60% 40% 55% 45%; }
-.ambient-leaf i { background: rgba(176, 134, 60, 0.4); border-radius: 70% 30% 65% 35%; }
+.ambient-petal i {
+  background: rgba(208, 126, 138, 0.58);
+  border-radius: 60% 40% 55% 45%;
+  box-shadow: 0 0 6px rgba(208, 126, 138, 0.22);
+}
+.ambient-leaf i {
+  background: rgba(190, 134, 46, 0.64);
+  border-radius: 70% 30% 65% 35%;
+  box-shadow: 0 0 5px rgba(190, 134, 46, 0.2);
+}
 .ambient-ember i {
   top: auto;
   bottom: -10vh;
-  background: rgba(206, 146, 72, 0.44);
+  background: rgba(228, 148, 54, 0.72);
+  box-shadow: 0 0 9px rgba(228, 148, 54, 0.45);
   animation-name: ambient-rise;
 }
 @keyframes ambient-fall {
