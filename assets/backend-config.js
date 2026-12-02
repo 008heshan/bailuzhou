@@ -7,6 +7,9 @@
 window.BAILUZHOU_BACKEND = {
   url: "https://uunkxpdefnwvdhtfngvt.supabase.co",
   anonKey: "sb_publishable_BfqcDYrqOLAQ3zj6GQQxvA_g9bt-KT5",
+  // Minecraft 服务器状态：只用来在页脚显示在线状态。
+  // 在线名单接口开放时，只显示白鹭洲成员，不会列出其他玩家。
+  server: { host: "mc.zenoxs.cn", label: "TSL" },
 };
 
 /* 文案先动手。

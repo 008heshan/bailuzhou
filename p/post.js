@@ -115,7 +115,7 @@
     $('#body').innerHTML = md.html(post.body || '');
     if (post.cover_url) {
       $('#body').insertAdjacentHTML('afterbegin',
-        `<figure class="post-cover"><img src="${esc(post.cover_url)}" alt=""></figure>`);
+        `<figure class="post-cover"><img src="${esc(post.cover_url)}" alt="" style="view-transition-name: post-cover-${esc(id)}"></figure>`);
     }
 
     $('#topicBar').hidden = false;

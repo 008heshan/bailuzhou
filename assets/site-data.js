@@ -38,6 +38,7 @@
      数组内容用 data-copy-list + data-copy-render 渲染。 */
 
   const COPY = {}; // key -> value
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const copyGet = (path) => {
     let cur = COPY;
@@ -231,9 +232,30 @@
      还没跑 phase5.sql 的话退回老办法：分别数。
      拿不到就保持「—」，不显示编造的数字。 */
 
+  const statFrames = new WeakMap();
+  const animateStat = (el, to) => {
+    const target = Number(to);
+    if (!Number.isFinite(target)) { el.textContent = String(to); return; }
+    if (reduceMotion || target === Number(el.textContent)) {
+      el.textContent = String(target);
+      return;
+    }
+    const from = Number.isFinite(Number(el.textContent)) ? Number(el.textContent) : 0;
+    cancelAnimationFrame(statFrames.get(el));
+    const t0 = performance.now();
+    const dur = 420;
+    const step = (now) => {
+      const p = Math.min((now - t0) / dur, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(from + (target - from) * eased));
+      if (p < 1) statFrames.set(el, requestAnimationFrame(step));
+    };
+    statFrames.set(el, requestAnimationFrame(step));
+  };
+
   const setStat = (name, value) => {
     document.querySelectorAll(`[data-stat="${name}"]`).forEach((el) => {
-      el.textContent = String(value);
+      animateStat(el, value);
     });
   };
 
@@ -435,7 +457,7 @@
     const skin = window.BZSkin;
 
     if (custom) {
-      return `<img src="${esc(custom)}" alt="" loading="lazy" data-fallback="${esc(initial)}">`;
+      return `<img src="${esc(custom)}" alt="" loading="lazy" decoding="async" data-fallback="${esc(initial)}">`;
     }
     if (mcId && skin) return skin.imgHtml(mcId, initial);
     return esc(initial);
@@ -445,7 +467,7 @@
   const userAvatar = (who) => {
     const initial = initialOf(who.name);
     if (who.avatar) {
-      return `<img src="${esc(who.avatar)}" alt="" loading="lazy" data-fallback="${esc(initial)}">`;
+      return `<img src="${esc(who.avatar)}" alt="" loading="lazy" decoding="async" data-fallback="${esc(initial)}">`;
     }
     return esc(initial);
   };
@@ -478,7 +500,7 @@
       <a class="topic-open" href="${postHref(p)}">
         <h2>${esc(p.title || '（无标题）')}</h2>
         ${excerpt ? `<p>${esc(excerpt)}</p>` : ''}
-        ${p.cover_url ? `<div class="topic-img"><img src="${esc(p.cover_url)}" alt="" loading="lazy"></div>` : ''}
+        ${p.cover_url ? `<div class="topic-img"><img src="${esc(p.cover_url)}" alt="${esc(p.title || '')}" loading="lazy" decoding="async"${p.id ? ` style="view-transition-name: post-cover-${esc(p.id)}"` : ''}></div>` : ''}
         ${!p.cover_url && hasImg ? '<span class="topic-more">含图片 · 点开看</span>' : ''}
       </a>
       <div class="topic-actions">
@@ -528,17 +550,23 @@
 
   const thanksRow = (m) => memberCard(m); // 鸣谢卡和成员卡同款：头像 / 名字 / 类型 / 说明
 
-  const workCard = (w) => `<a class="work" href="${esc(w.link || '#')}" data-cat="${esc(w.category || 'build')}" data-reveal>
-      <div class="plate">
+  const workCard = (w) => {
+    const href = w.link || (w.id ? '/work/?id=' + encodeURIComponent(w.id) : '');
+    const tag = href ? 'a' : 'div';
+    return `<${tag} class="work"${href ? ` href="${esc(href)}"` : ''} data-cat="${esc(w.category || 'build')}" data-reveal>
+      <div class="plate${w.cover_url ? ' has-cover' : ''}">
+        ${w.cover_url
+          ? `<img class="plate-img" src="${esc(w.cover_url)}" alt="${esc(w.title || '')}" loading="lazy" decoding="async"${href.indexOf('/work/?id=') === 0 && w.id ? ` style="view-transition-name: work-cover-${esc(w.id)}"` : ''}>`
+          : `<span class="glyph">${esc(w.glyph || '洲')}</span>`}
         <span class="tag">${esc(LABEL_WORK[w.category] || '建筑')}</span>
-        <span class="glyph">${esc(w.glyph || '洲')}</span>
       </div>
       <div class="work-body">
         <h3>${esc(w.title)}</h3>
         <p>${esc(w.description || '')}</p>
         <div class="work-meta"><span>${esc(LABEL_WORK[w.category] || '')}</span><span>${esc(w.year || '')}</span></div>
       </div>
-    </a>`;
+    </${tag}>`;
+  };
 
   /* 人数写法：后台 members.count_format 里的 {n} 替换成数字，没配就用默认 */
   const fmtCount = (key, n, fallback) => {
@@ -577,7 +605,7 @@
             data-shot-year="${esc(h.year || '')}"
             data-shot-note="${esc(h.description || '')}"
             aria-label="放大看这张图">
-            <img src="${esc(h.image_url)}" alt="${esc(h.title || '')}" loading="lazy">
+            <img src="${esc(h.image_url)}" alt="${esc(h.title || '')}" loading="lazy" decoding="async">
             <span>放大看</span>
           </button>` : ''}
       </div>
@@ -658,6 +686,24 @@
       return `<div class="feed-blank" data-reveal>
         <b>还没有录机器</b>
         <p>管理员在后台「机器坐标」里加一条，这里就会出现。</p>
+      </div>`;
+    }
+    if (kind === 'works') {
+      return `<div class="feed-blank" data-reveal>
+        <b>还没有公开的工程</b>
+        <p>做完的项目会陆续放到这里。想看施工中的东西，可以去社区动态里翻。</p>
+      </div>`;
+    }
+    if (kind === 'members') {
+      return `<div class="feed-blank" data-reveal>
+        <b>还没有公开成员</b>
+        <p>管理员在后台「成员」里把人加进来，这里就会出现。</p>
+      </div>`;
+    }
+    if (kind === 'history') {
+      return `<div class="feed-blank" data-reveal>
+        <b>还没有写到历史里</b>
+        <p>镇子还在长，等有值得记下来的节点，管理员会补上。</p>
       </div>`;
     }
     if (kind === 'seats') {
@@ -775,38 +821,64 @@
     }
     if (membersBox) {
       const rows = take();
-      if (rows && rows.length) {
+      if (rows) {
         const by = (sec) => rows.filter((r) => r.section === sec);
         const core = by('core');
         const members = by('member');
         const thanks = by('thanks');
+        const coreSec = $('#core');
+        const teamSec = $('#team');
+        const thanksSec = $('#thanks');
 
         if (core.length) {
           touched = swap(coreGrid, core.map((m, i) => coreCard(m, i === 0)).join('')) || touched;
           reveal(coreGrid);
           const c = $('#coreCount');
           if (c) c.textContent = fmtCount('core', core.length, '{n} 人');
+          if (coreSec) coreSec.hidden = false;
+        } else if (coreSec) {
+          coreSec.hidden = true;
         }
+
         if (members.length) {
           touched = swap(membersBox, members.map(memberCard).join('')) || touched;
           reveal(membersBox);
           const c = $('#teamCount');
           if (c) c.textContent = fmtCount('team', members.length, '{n} 人 · 还差你');
+          if (teamSec) teamSec.hidden = false;
+        } else if (!core.length && !thanks.length) {
+          // 三段都空：在「成员」这一段给一个真正的空状态
+          touched = swap(membersBox, blankCard('members')) || touched;
+          reveal(membersBox);
+          const c = $('#teamCount');
+          if (c) c.textContent = '0 人';
+          if (teamSec) teamSec.hidden = false;
+        } else if (teamSec) {
+          teamSec.hidden = true;
         }
+
         if (thanks.length) {
           touched = swap(thanksList, thanks.map(thanksRow).join('')) || touched;
           reveal(thanksList);
           const c = $('#thanksCount');
           if (c) c.textContent = fmtCount('thanks', thanks.length, '{n} 位');
+          if (thanksSec) thanksSec.hidden = false;
+        } else if (thanksSec) {
+          thanksSec.hidden = true;
         }
       }
     }
     if (worksGrid) {
       const rows = take();
-      if (rows && rows.length) {
-        touched = swap(worksGrid, rows.map(workCard).join('')) || touched;
+      const allowEmpty = worksGrid.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = rows || [];
+        touched = swap(worksGrid, list.length
+          ? list.map(workCard).join('')
+          : blankCard('works')) || touched;
+        worksGrid.classList.remove('is-loading');
         reveal(worksGrid);
-        setStat('works-count', rows.length);
+        if (list.length) setStat('works-count', list.length);
       }
     }
     if (eventsBox) {
@@ -825,8 +897,12 @@
     }
     if (townBox) {
       const rows = take();
-      if (rows && rows.length) {
-        touched = swap(townBox, rows.map(historyRow).join('')) || touched;
+      const allowEmpty = townBox.hasAttribute('data-allow-empty');
+      if (rows || allowEmpty) {
+        const list = rows || [];
+        touched = swap(townBox, list.length
+          ? list.map(historyRow).join('')
+          : blankCard('history')) || touched;
         reveal(townBox);
       }
     }
@@ -857,9 +933,7 @@
     document.dispatchEvent(new CustomEvent('bz:ready'));
 
     // 社区页真实统计：数字晚一点填没关系，别挡着页面亮出来
-    if (document.querySelector('[data-stat]') && Object.keys(COPY).length) {
-      applyStats();
-    }
+    if (document.querySelector('[data-stat]')) applyStats();
 
     // 右栏「今日热议」也来自真实帖子：评论多的排前面，一条都没有就整张藏起来
     if (feedList) syncHot(feedRows || []);
@@ -1061,6 +1135,14 @@
     const text = btn.dataset.copyCoord || '';
     try {
       await navigator.clipboard.writeText(text);
+      btn.classList.add('is-copied');
+      const tip = btn.querySelector('.m-tip');
+      if (tip) tip.textContent = '已复制';
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = window.setTimeout(() => {
+        btn.classList.remove('is-copied');
+        if (tip) tip.textContent = '复制';
+      }, 1600);
       toast('已复制：' + text);
     } catch (err) {
       window.prompt('复制这个坐标：', text);

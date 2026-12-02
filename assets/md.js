@@ -18,7 +18,7 @@ window.BZmd = (() => {
     let s = esc(t);
     // 行内图片：![说明](地址)
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
-      '<img src="$2" alt="$1" loading="lazy">');
+      '<img src="$2" alt="$1" loading="lazy" decoding="async">');
     // 链接
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -61,7 +61,7 @@ window.BZmd = (() => {
       const fig = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(line);
       if (fig) {
         flush(); closeList();
-        out.push('<figure><img src="' + esc(fig[2]) + '" alt="' + esc(fig[1]) + '" loading="lazy">'
+        out.push('<figure><img src="' + esc(fig[2]) + '" alt="' + esc(fig[1]) + '" loading="lazy" decoding="async">'
           + (fig[1] ? '<figcaption>' + esc(fig[1]) + '</figcaption>' : '') + '</figure>');
         return;
       }

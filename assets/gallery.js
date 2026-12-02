@@ -13,6 +13,7 @@
     }[c]));
 
   const shotsOf = () => Array.from(document.querySelectorAll('[data-shot]'));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let box = null;
   let idx = 0;
@@ -103,13 +104,31 @@
     paint();
   }
 
-  function openAt(i) {
+  function openAt(i, sourceEl) {
     if (!box) build();
     idx = i;
-    box.hidden = false;
-    open = true;
-    document.documentElement.classList.add('is-shot-open');
-    paint();
+    const run = () => {
+      box.hidden = false;
+      open = true;
+      document.documentElement.classList.add('is-shot-open');
+      paint();
+    };
+    if (!reduceMotion && document.startViewTransition && sourceEl && sourceEl.tagName === 'IMG') {
+      // 从卡片里的缩略图放大到全屏：旧图和新图共用同一个 view-transition-name
+      sourceEl.style.viewTransitionName = 'shot-hero';
+      const vt = document.startViewTransition(() => {
+        sourceEl.style.viewTransitionName = '';
+        run();
+        box.classList.add('is-on');
+        box.querySelector('.sv-img').style.viewTransitionName = 'shot-hero';
+      });
+      vt.finished.finally(() => {
+        const img = box.querySelector('.sv-img');
+        if (img) img.style.viewTransitionName = '';
+      });
+      return;
+    }
+    run();
     requestAnimationFrame(() => box.classList.add('is-on'));
   }
 
@@ -118,6 +137,8 @@
     open = false;
     box.classList.remove('is-on');
     document.documentElement.classList.remove('is-shot-open');
+    const img = box.querySelector('.sv-img');
+    if (img) img.style.viewTransitionName = '';
     window.setTimeout(() => {
       if (open) return;
       box.hidden = true;
@@ -130,7 +151,7 @@
     if (!hit) return;
     e.preventDefault();
     const list = shotsOf();
-    openAt(Math.max(0, list.indexOf(hit)));
+    openAt(Math.max(0, list.indexOf(hit)), hit.querySelector('img'));
   });
 
   document.addEventListener('keydown', (e) => {

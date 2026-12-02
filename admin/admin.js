@@ -239,6 +239,46 @@
       ],
     },
     {
+      key: 'invite_codes',
+      label: '邀请码',
+      table: 'invite_codes',
+      titleField: 'code',
+      idField: 'code',
+      noStatus: true,
+      pendingStatus: '__none',
+      desc: '注册后用来激活发言权限的码。新建、停用、改次数都在这里，不用再去 SQL 里建。',
+      order: { col: 'created_at', asc: false },
+      rowSub: (r) => [r.note, r.active ? '启用' : '停用', `${r.used || 0}/${r.max_uses || 0}`].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'code', label: '邀请码', type: 'text', span: 2, required: true, placeholder: '例如 BAILUZHOU-2026' },
+        { k: 'note', label: '备注', type: 'text', span: 2, placeholder: '给谁的、哪一批' },
+        { k: 'max_uses', label: '最大使用次数', type: 'number' },
+        { k: 'used', label: '已使用', type: 'number', help: '一般不用手改，兑换时会自动加。' },
+        { k: 'active', label: '启用', type: 'switch' },
+        { k: 'expires_at', label: '过期日期', type: 'date', help: '留空不过期。' },
+      ],
+    },
+    {
+      key: 'admin_logs',
+      label: '操作日志',
+      table: 'admin_logs',
+      titleField: 'action',
+      noCreate: true,
+      noEdit: true,
+      noDelete: true,
+      noStatus: true,
+      pendingStatus: '__none',
+      desc: '审核、删除、封存这些动作留一条记录。只读，不能改也不能删。',
+      order: { col: 'created_at', asc: false },
+      rowSub: (r) => [r.table_name, r.record_id, r.detail].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'action', label: '动作', type: 'readonly' },
+        { k: 'table_name', label: '板块', type: 'readonly' },
+        { k: 'record_id', label: '记录', type: 'readonly' },
+        { k: 'detail', label: '详情', type: 'readonly' },
+      ],
+    },
+    {
       key: 'applications',
       label: '加入报名',
       table: 'applications',
@@ -457,9 +497,21 @@
 
   let currentKey = 'overview';
   let editingId = null;
+  let adminUid = null;
   let cache = {};
   let copySpyOff = null; // 文案页目录的滚动监听，离开那一屏时摘掉
   const COUNTS = {}; // key -> { total, pending }
+
+  // 操作日志：失败不影响主流程（比如还没跑 phase8.sql）
+  const logAdmin = (action, table, id, detail) => {
+    sb.from('admin_logs').insert({
+      user_id: adminUid,
+      action,
+      table_name: table,
+      record_id: String(id == null ? '' : id),
+      detail: String(detail == null ? '' : detail),
+    }).then(() => {}, () => {});
+  };
 
   const statusbar = (() => {
     const el = document.createElement('div');
@@ -520,6 +572,7 @@
       panel('login');
       return;
     }
+    adminUid = session.user.id;
     const { data: adminRow, error } = await sb
       .from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
     if (error) {
@@ -556,7 +609,7 @@
     },
     {
       key: 'ops', label: '运营',
-      items: [['applications', '加入报名'], ['media', '媒体文件'], ['settings', '站点文案']],
+      items: [['applications', '加入报名'], ['invite_codes', '邀请码'], ['admin_logs', '操作日志'], ['media', '媒体文件'], ['settings', '站点文案']],
     },
   ];
   const NAV_FOLD_KEY = 'bz.admin.navFolded';
@@ -641,7 +694,9 @@
           : sb.from(c.table).select('*', { count: 'exact', head: true });
         const [total, pend] = await Promise.all([
           totalQ,
-          sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', pendStatus),
+          pendStatus === '__none'
+            ? Promise.resolve({ count: 0 })
+            : sb.from(c.table).select('*', { count: 'exact', head: true }).eq('status', pendStatus),
         ]);
         COUNTS[c.key] = {
           total: total.count == null ? 0 : total.count,
@@ -812,6 +867,7 @@
         const { error: e2 } = await sb.from('applications')
           .update({ status: 'done' }).eq('id', b.dataset.appDone);
         if (e2) return statusbar('没改成：' + e2.message);
+        logAdmin('处理报名', 'applications', b.dataset.appDone, '已处理');
         statusbar('已标记为处理完；要收起来可去「加入报名」点封存');
         loadCounts();
         renderOverview();
@@ -822,6 +878,7 @@
         const [table, id, next] = b.dataset.review.split('|');
         const { error } = await sb.from(table).update({ status: next }).eq('id', id);
         if (error) return statusbar('没改成：' + error.message);
+        logAdmin(next === 'published' ? '审核通过' : '退回稿子', table, id, next);
         statusbar(next === 'published' ? '已通过，前台可见' : '已退回草稿');
         renderOverview();
       }));
@@ -856,6 +913,14 @@
     open: 'doing', doing: 'done', done: 'open',
     visible: 'hidden', hidden: 'visible',
   };
+  // 批量审核时统一改成哪个状态
+  const APPROVE_STATUS = { posts: 'published', articles: 'published', comments: 'visible' };
+  // 每个板块自己的搜索词 / 状态筛选
+  const listUi = new Map();
+  const uiOf = (key) => {
+    if (!listUi.has(key)) listUi.set(key, { q: '', status: 'all' });
+    return listUi.get(key);
+  };
 
   /* 一行一条；分组列表和普通列表共用 */
   const rowHtml = (c, row) => {
@@ -863,21 +928,30 @@
     const sub = (c.rowSub ? c.rowSub(row) : '') || row.excerpt || row.description || row.note || row.body || row.about || '';
     const when = row.updated_at ? row.updated_at.slice(0, 10) : (row.created_at || '').slice(0, 10);
     const [label, cls] = STATUS_LABEL[row.status] || STATUS_LABEL.draft;
-    const toggle = NEXT_STATUS[row.status]
-      ? `<button class="pill ${cls}" data-toggle="${row.id}" type="button"
-          title="点一下换一个状态">${label}</button>`
-      : `<span class="pill ${cls} is-static">${label}</span>`;
+    const key = String(row[c.idField || 'id']);
+    const toggle = c.noStatus
+      ? '<span></span>'
+      : NEXT_STATUS[row.status]
+        ? `<button class="pill ${cls}" data-toggle="${esc(key)}" type="button"
+            title="点一下换一个状态">${label}</button>`
+        : `<span class="pill ${cls} is-static">${label}</span>`;
     const link = c.rowLink ? c.rowLink(row) : '';
     const viewBtn = c.reviewOnly
-      ? `<button data-view="${row.id}" type="button">查看</button>`
-      : `<button data-edit="${row.id}" type="button">编辑</button>`;
+      ? `<button data-view="${esc(key)}" type="button">查看</button>`
+      : c.noEdit ? '' : `<button data-edit="${esc(key)}" type="button">编辑</button>`;
     const archiveBtn = c.key === 'applications' && row.status === 'done'
-      ? `<button data-archive="${row.id}" type="button">封存</button>`
+      ? `<button data-archive="${esc(key)}" type="button">封存</button>`
       : '';
     const unarchiveBtn = c.key === 'applications' && row.status === 'archived'
-      ? `<button data-unarchive="${row.id}" type="button">解封</button>`
+      ? `<button data-unarchive="${esc(key)}" type="button">解封</button>`
       : '';
-    return `<div class="row" data-id="${row.id}">
+    const search = [row[c.titleField], row.author_name, row.name, row.code, row.body, row.excerpt,
+      row.description, row.note, row.about, row.slug].filter(Boolean).join(' ').toLowerCase();
+    const selectable = !c.noDelete || !!APPROVE_STATUS[c.key];
+    return `<div class="row" data-key="${esc(key)}" data-status="${esc(row.status || '')}" data-search="${esc(search)}">
+        ${selectable
+          ? `<input class="row-pick" type="checkbox" data-pick="${esc(key)}" aria-label="选择这一条">`
+          : '<span></span>'}
         <div class="t"><b>${esc(title)}</b><small>${esc(String(sub).slice(0, 70))}</small></div>
         ${toggle}
         <span class="when">${esc(when)}</span>
@@ -885,7 +959,7 @@
           ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(c.linkText || '打开')}</a>` : ''}
           ${viewBtn}
           ${archiveBtn}${unarchiveBtn}
-          <button class="del" data-del="${row.id}" type="button">删除</button>
+          ${c.noDelete ? '' : `<button class="del" data-del="${esc(key)}" type="button">删除</button>`}
         </div>
       </div>`;
   };
@@ -962,9 +1036,107 @@
         </details>`
       : '';
 
-    $('#view').innerHTML = mainHtml + archiveHtml;
+    const ui = uiOf(c.key);
+    const statuses = [...new Set(data.map((r) => r.status).filter(Boolean))];
+    const filterHtml = ['all', ...statuses].map((s) =>
+      `<button class="list-filter${ui.status === s ? ' is-on' : ''}" type="button" data-status-filter="${esc(s)}">${
+        s === 'all' ? '全部' : esc((STATUS_LABEL[s] || [s])[0])
+      }</button>`).join('');
+    const canApprove = !!APPROVE_STATUS[c.key];
+    const toolbar = `<div class="list-tools">
+      <input class="list-search" type="search" placeholder="搜索标题 / 作者 / 内容" value="${esc(ui.q)}">
+      <div class="list-filter-row">${filterHtml}</div>
+      ${(c.noDelete && !canApprove) ? '' : `<div class="list-bulk">
+        <label class="pick-all"><input type="checkbox" data-pick-all> 全选</label>
+        ${canApprove ? '<button type="button" data-bulk-approve disabled>通过所选</button>' : ''}
+        ${c.noDelete ? '' : '<button type="button" class="danger" data-bulk-del disabled>删除所选</button>'}
+        <span class="pick-count"></span>
+      </div>`}
+    </div>`;
 
-    const find = (id) => data.find((r) => r.id === id);
+    $('#view').innerHTML = toolbar + mainHtml + '<div class="list-empty" hidden>没有匹配的条目。</div>' + archiveHtml;
+
+    const keyField = c.idField || 'id';
+    const find = (key) => data.find((r) => String(r[keyField]) === String(key));
+
+    const applyFilters = () => {
+      const q = ui.q.trim().toLowerCase();
+      let shown = 0;
+      let archivedShown = 0;
+      $$('.row', $('#view')).forEach((row) => {
+        const hit = (ui.status === 'all' || row.dataset.status === ui.status)
+          && (!q || (row.dataset.search || '').includes(q));
+        row.hidden = !hit;
+        if (!hit) return;
+        if (row.closest('.archived-box')) archivedShown += 1;
+        else shown += 1;
+      });
+      const arch = $('.archived-box', $('#view'));
+      if (arch) {
+        arch.hidden = archivedShown === 0;
+        if (ui.status === 'archived' && archivedShown) arch.open = true;
+      }
+      const empty = $('.list-empty', $('#view'));
+      if (empty) empty.hidden = shown + archivedShown > 0;
+    };
+
+    const search = $('.list-search', $('#view'));
+    search.addEventListener('input', () => { ui.q = search.value; applyFilters(); });
+
+    $$('[data-status-filter]', $('#view')).forEach((b) => b.addEventListener('click', () => {
+      ui.status = b.dataset.statusFilter;
+      $$('[data-status-filter]', $('#view')).forEach((x) => x.classList.toggle('is-on', x === b));
+      applyFilters();
+    }));
+
+    const refreshBulk = () => {
+      const picked = $$('.row-pick', $('#view')).filter((x) => x.checked && !x.closest('.row').hidden && !x.closest('details:not([open])'));
+      const n = picked.length;
+      const del = $('[data-bulk-del]', $('#view'));
+      const ok = $('[data-bulk-approve]', $('#view'));
+      if (del) del.disabled = n === 0;
+      if (ok) ok.disabled = n === 0;
+      const count = $('.pick-count', $('#view'));
+      if (count) count.textContent = n ? `${n} 条` : '';
+    };
+
+    $$('.row-pick', $('#view')).forEach((box) => box.addEventListener('change', refreshBulk));
+
+    const all = $('[data-pick-all]', $('#view'));
+    if (all) all.addEventListener('change', () => {
+      $$('.row-pick', $('#view')).forEach((box) => {
+        if (!box.closest('.row').hidden && !box.closest('details:not([open])')) box.checked = all.checked;
+      });
+      refreshBulk();
+    });
+
+    const bulkApprove = $('[data-bulk-approve]', $('#view'));
+    if (bulkApprove) bulkApprove.addEventListener('click', async () => {
+      const keys = $$('.row-pick', $('#view')).filter((x) => x.checked && !x.closest('.row').hidden && !x.closest('details:not([open])'))
+        .map((x) => x.dataset.pick);
+      if (!keys.length) return;
+      bulkApprove.disabled = true;
+      const { error } = await sb.from(c.table).update({ status: APPROVE_STATUS[c.key] }).in(keyField, keys);
+      if (error) { bulkApprove.disabled = false; return statusbar('批量审核失败：' + error.message); }
+      logAdmin('批量审核', c.table, keys.length + ' 条', keys.join(', '));
+      statusbar(`已通过 ${keys.length} 条`);
+      loadCounts();
+      renderList(c);
+    });
+
+    const bulkDel = $('[data-bulk-del]', $('#view'));
+    if (bulkDel) bulkDel.addEventListener('click', async () => {
+      const keys = $$('.row-pick', $('#view')).filter((x) => x.checked && !x.closest('.row').hidden && !x.closest('details:not([open])'))
+        .map((x) => x.dataset.pick);
+      if (!keys.length) return;
+      if (!confirm(`删除选中的 ${keys.length} 条？删了不能恢复。`)) return;
+      const { error } = await sb.from(c.table).delete().in(keyField, keys);
+      if (error) return statusbar('批量删除失败：' + error.message);
+      logAdmin('批量删除', c.table, keys.length + ' 条', keys.join(', '));
+      statusbar(`已删除 ${keys.length} 条`);
+      loadCounts();
+      renderList(c);
+    });
 
     $$('[data-edit]', $('#view')).forEach((b) => b.addEventListener('click', () => {
       const row = find(b.dataset.edit);
@@ -984,8 +1156,9 @@
       const row = find(b.dataset.del);
       if (!row) return;
       if (!confirm(`删除「${row[c.titleField] || '这一条'}」？删了不能恢复。`)) return;
-      const { error: e2 } = await sb.from(c.table).delete().eq('id', row.id);
+      const { error: e2 } = await sb.from(c.table).delete().eq(keyField, row[keyField]);
       if (e2) return statusbar('删除失败：' + e2.message);
+      logAdmin('删除', c.table, row[keyField], row[c.titleField] || '');
       statusbar('已删除');
       loadCounts();
       renderList(c);
@@ -995,8 +1168,9 @@
       const row = find(b.dataset.toggle);
       if (!row) return;
       const next = NEXT_STATUS[row.status] || 'published';
-      const { error: e2 } = await sb.from(c.table).update({ status: next }).eq('id', row.id);
+      const { error: e2 } = await sb.from(c.table).update({ status: next }).eq(keyField, row[keyField]);
       if (e2) return statusbar('改不动：' + e2.message);
+      logAdmin('改状态', c.table, row[keyField], next);
       const lbl = (STATUS_LABEL[next] || ['已更新'])[0];
       statusbar(next === 'published' ? '已发布，前台可见' : '已改为「' + lbl + '」');
       loadCounts();
@@ -1006,6 +1180,7 @@
     const setAppStatus = async (id, next, message) => {
       const { error: e2 } = await sb.from('applications').update({ status: next }).eq('id', id);
       if (e2) return statusbar('没改成：' + e2.message);
+      logAdmin(next === 'archived' ? '封存报名' : '解封报名', 'applications', id, next);
       statusbar(message);
       loadCounts();
       renderList(c);
@@ -1016,6 +1191,8 @@
 
     $$('[data-unarchive]', $('#view')).forEach((b) => b.addEventListener('click', () =>
       setAppStatus(b.dataset.unarchive, 'done', '已解封，放回已处理')));
+
+    applyFilters();
   }
 
   /* ---------- 只读审核：文章 / 评论 ----------
@@ -1095,6 +1272,7 @@
       const next = b.dataset.setStatus;
       const { error } = await sb.from(c.table).update({ status: next }).eq('id', data.id);
       if (error) return statusbar('没改成：' + error.message);
+      logAdmin(next === 'published' || next === 'visible' ? '审核通过' : '审核处理', c.table, data.id, next);
       statusbar('已改为「' + ((STATUS_LABEL[next] || ['已更新'])[0]) + '」');
       data.status = next;
       loadCounts();
@@ -1108,6 +1286,7 @@
       if (!confirm(`删除${what}？删了不能恢复。`)) return;
       const { error } = await sb.from(c.table).delete().eq('id', data.id);
       if (error) return statusbar('删除失败：' + error.message);
+      logAdmin('删除', c.table, data.id, data.title || data.author_name || '');
       statusbar('已删除');
       loadCounts();
       open(c.key);
@@ -1549,6 +1728,8 @@
     pinned: false,
     kind: 'note',
     category: 'build',
+    active: true,
+    max_uses: 1,
   };
 
   function fieldHtml(f, value) {
@@ -1713,7 +1894,8 @@
     if (c.reviewOnly) { renderReview(c, row); return; }
     const isNew = !row;
     const data = row || { ...NEW_DEFAULTS };
-    editingId = isNew ? null : row.id;
+    const keyField = c.idField || 'id';
+    editingId = isNew ? null : String(row[keyField]);
 
     $('#viewTitle').textContent = isNew ? `新建${c.label}` : `编辑${c.label}`;
     $('#newBtn').hidden = true;
@@ -1750,8 +1932,9 @@
     if (!isNew) {
       $('#delBtn').addEventListener('click', async () => {
         if (!confirm('确定删除？删了不能恢复。')) return;
-        const { error } = await sb.from(c.table).delete().eq('id', row.id);
+        const { error } = await sb.from(c.table).delete().eq(keyField, editingId);
         if (error) return statusbar('删除失败：' + error.message);
+        logAdmin('删除', c.table, editingId, row[c.titleField] || '');
         statusbar('已删除');
         open(c.key);
       });
@@ -1783,7 +1966,7 @@
       btn.textContent = '保存中…';
 
       const res = editingId
-        ? await sb.from(c.table).update(payload).eq('id', editingId)
+        ? await sb.from(c.table).update(payload).eq(keyField, editingId)
         : await sb.from(c.table).insert(payload);
 
       btn.disabled = false;
@@ -1793,6 +1976,8 @@
         statusbar('保存失败：' + res.error.message);
         return;
       }
+      logAdmin(isNew ? '新建' : '保存', c.table,
+        editingId || payload[keyField] || '', payload[c.titleField] || '');
       statusbar(isNew ? '已创建' : '已保存');
       loadCounts();
       open(c.key);

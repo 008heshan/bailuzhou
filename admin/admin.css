@@ -299,13 +299,90 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.8; }
 .rows { border-top: 1px solid var(--line); }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px 104px minmax(96px, auto);
+  grid-template-columns: 18px minmax(0, 1fr) 92px 104px minmax(96px, auto);
   gap: 14px;
   align-items: center;
   padding: 14px 6px;
   border-bottom: 1px solid var(--line);
 }
+.row .row-pick {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--teal);
+  cursor: pointer;
+  justify-self: center;
+}
 .row:hover { background: rgba(255, 255, 255, 0.6); }
+
+/* 列表工具栏：搜索 / 状态 / 批量 */
+.list-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.list-search {
+  flex: 1 1 220px;
+  min-width: 150px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  padding: 8px 11px;
+}
+.list-search:focus { outline: none; border-color: var(--teal); background: #fff; }
+.list-filter-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.list-filter {
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+.list-filter:hover { color: var(--ink); background: var(--paper); }
+.list-filter.is-on { color: #fff; background: var(--ink); border-color: var(--ink); }
+.list-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.pick-all { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.pick-all input, .row-pick { accent-color: var(--teal); }
+.list-bulk button {
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.list-bulk button:hover { color: var(--ink); background: #fff; }
+.list-bulk button[disabled] { opacity: 0.4; cursor: default; }
+.list-bulk .danger { color: var(--red); }
+.list-bulk .danger:hover { color: var(--red); background: rgba(168, 58, 58, 0.05); }
+.list-empty {
+  padding: 34px 18px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 12.5px;
+  border: 1px dashed var(--line-2);
+  border-radius: 12px;
+}
 .row .t { min-width: 0; }
 .row .t b { font-weight: 500; font-size: 14px; display: block; }
 .row .t small {
@@ -420,7 +497,7 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.8; }
   .side-foot { display: flex; justify-content: space-between; border-top: 0; padding-top: 10px; }
   .main { padding: 22px 18px 60px; }
   .topbar h1 { font-size: 20px; }
-  .row { grid-template-columns: minmax(0, 1fr) 84px 88px; }
+  .row { grid-template-columns: 18px minmax(0, 1fr) 84px 88px; }
   .row .when { display: none; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .span2 { grid-column: span 1; }
@@ -1611,6 +1688,17 @@ textarea.mono { font-family: var(--mono); font-size: 12px; line-height: 1.8; }
     background: none;
   }
   .main { padding: 14px 14px 56px; }
+  .list-tools { gap: 8px; padding-bottom: 10px; }
+  .list-search { flex-basis: 100%; min-width: 0; }
+  .list-filter-row {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .list-filter-row::-webkit-scrollbar { display: none; }
+  .list-filter { flex: none; }
+  .list-bulk { margin-left: 0; width: 100%; }
   .topbar {
     align-items: center;
     gap: 12px;
@@ -1649,15 +1737,16 @@ textarea.mono { font-family: var(--mono); font-size: 12px; line-height: 1.8; }
 
   /* 列表：标题和状态一行，操作用整行铺开 */
   .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     gap: 8px 10px;
     padding: 12px 2px;
   }
-  .row .t { grid-column: 1; }
-  .row .pill { grid-column: 2; grid-row: 1; justify-self: end; }
+  .row .row-pick { grid-column: 1; grid-row: 1; }
+  .row .t { grid-column: 2; grid-row: 1; }
+  .row .pill { grid-column: 3; grid-row: 1; justify-self: end; }
   .row .when { display: none; }
   .row .ops {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
     gap: 8px;

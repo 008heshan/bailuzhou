@@ -13,6 +13,13 @@
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  /* ---------- 时段环境光：只改背景，不动文字 ---------- */
+  (() => {
+    const h = new Date().getHours();
+    const part = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
+    document.documentElement.dataset.daypart = part;
+  })();
+
   /* ---------- 遮罩保险丝 ----------
      CMS 数据层（site-data.js）就位后会给 <html> 加 cms-ready；
      万一它没加载或卡住，2.5 秒后强制亮出页面，绝不让人干等。 */
@@ -41,7 +48,7 @@
   };
 
   const skinImg = (id, fallback) =>
-    `<img src="${skinUrl(id, 0)}" alt="" loading="lazy" data-skin="${attr(id)}"` +
+    `<img src="${skinUrl(id, 0)}" alt="" loading="lazy" decoding="async" data-skin="${attr(id)}"` +
     ` data-try="0" data-fallback="${attr(fallback)}">`;
 
   /* error 不冒泡，所以挂在捕获阶段；换源、再不行换成字 */
@@ -105,8 +112,16 @@
   if (mast && !reduce) {
     const ghost = mast.querySelector('.mast-ghost');
     let mastTick = false;
+    let mastVisible = true;
+    // 首屏滚出视口后，水印跑马灯和滚动提示就停住，别让它们一直占合成器
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        mastVisible = entry.isIntersecting;
+        mast.classList.toggle('is-idle', !mastVisible);
+      }, { rootMargin: '120px' }).observe(mast);
+    }
     const onMast = () => {
-      if (mastTick) return;
+      if (mastTick || !mastVisible) return;
       mastTick = true;
       requestAnimationFrame(() => {
         const p = Math.min(window.scrollY / (window.innerHeight || 1), 1);
@@ -118,6 +133,11 @@
     window.addEventListener('scroll', onMast, { passive: true });
     onMast();
   }
+
+  // 标签页切到后台时，连 CSS 动画一起停掉
+  document.addEventListener('visibilitychange', () => {
+    document.documentElement.classList.toggle('is-tab-hidden', document.hidden);
+  });
 
   /* ---------- 导航胶囊：跟着鼠标滑 ---------- */
   const navLinks = document.querySelector('.nav-links');
@@ -234,6 +254,55 @@
     });
   }
 
+  /* ---------- 站内页面预取 ----------
+     鼠标/键盘落到导航或页脚链接上时，先把下一页 HTML 拉进缓存。
+     不预执行脚本、不预请求数据，省流量也不改现有转场。 */
+  const conn = navigator.connection || {};
+  const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const prefetched = new Set();
+  const prefetch = (href) => {
+    if (!href || href.charAt(0) !== '/' || prefetched.has(href)) return;
+    if (/\.(png|jpe?g|webp|gif|svg|zip|pdf|mp4)$/i.test(href)) return;
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'document';
+    link.href = href;
+    document.head.appendChild(link);
+    prefetched.add(href);
+  };
+  if (canHover && !conn.saveData && !/^2g/.test(conn.effectiveType || '')) {
+    document.querySelectorAll('.nav-links a[href^="/"], .nav-drawer a[href^="/"], .foot-links a[href^="/"]')
+      .forEach((a) => {
+        const href = a.getAttribute('href');
+        ['pointerenter', 'focus'].forEach((ev) =>
+          a.addEventListener(ev, () => prefetch(href), { passive: true, once: true }));
+      });
+  }
+
+  /* ---------- 跨页共享元素：把封面信息交给详情页 ----------
+     帖子 / 成果的卡片图有 view-transition-name，详情页第一帧会用
+     sessionStorage 里的同一张图占位，View Transition 就能从卡片长过去。 */
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.topic-open, a.work[href^="/work/"]');
+    if (!a) return;
+    const img = a.querySelector('img');
+    if (!img) return;
+    const href = a.getAttribute('href') || '';
+    let key = '';
+    let id = '';
+    const post = /^\/p\/\?id=([^&#]+)/.exec(href);
+    const work = /^\/work\/\?id=([^&#]+)/.exec(href);
+    if (post) { id = decodeURIComponent(post[1]); key = 'bz.vt.post.' + id; }
+    else if (work) { id = decodeURIComponent(work[1]); key = 'bz.vt.work.' + id; }
+    if (!key) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        cover: img.currentSrc || img.src,
+        title: (a.querySelector('h2, h3') || {}).textContent || '',
+      }));
+    } catch (err) { /* 隐私模式就算了 */ }
+  });
+
   /* ---------- 滚动进场 ---------- */
   const revealEls = document.querySelectorAll('[data-reveal]');
   if (reduce || !('IntersectionObserver' in window)) {
@@ -297,6 +366,10 @@
   const feedList = document.getElementById('feedList');
   if (chips.length && feedList) {
     const empty = document.querySelector('.feed-empty');
+    let filterToken = 0;
+
+    const cardsNow = () => Array.from(feedList.children)
+      .filter((el) => !el.classList.contains('feed-skel'));
 
     chips.forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -304,30 +377,83 @@
         const cat = chip.dataset.cat;
         chips.forEach((c) => c.classList.toggle('is-on', c === chip));
 
-        // 内容可能被数据库渲染替换过，每次现取
-        const cards = Array.from(feedList.children);
-        let shown = 0;
+        const cards = cardsNow();
+        const match = (el) => cat === 'all' || el.dataset.cat === cat;
+        const flush = () => {
+          cards.forEach((el) => {
+            el.hidden = !match(el);
+            el.style.opacity = '';
+            el.style.transform = '';
+            el.getAnimations().forEach((a) => a.cancel());
+          });
+          if (empty) empty.hidden = cards.some(match);
+        };
+
+        if (reduce || typeof cards[0]?.animate !== 'function') { flush(); return; }
+        // 连点第二次就不要再排队，直接切到结果
+        if (filterToken) {
+          filterToken = 0;
+          flush();
+          return;
+        }
+
+        const first = new Map();
+        const staying = [];
+        const leaving = [];
+        const entering = [];
         cards.forEach((el) => {
-          const hit = cat === 'all' || el.dataset.cat === cat;
-          el.hidden = !hit;
-          if (!hit) return;
-          el.classList.add('is-in');
-          if (reduce || typeof el.animate !== 'function') return;
-          el.animate(
-            [
-              { opacity: 0, transform: 'translateY(8px)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            {
-              duration: 300,
-              delay: shown * 50,
-              easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
-              fill: 'backwards',
-            }
-          );
-          shown += 1;
+          const visible = !el.hidden;
+          const want = match(el);
+          if (visible && want) {
+            staying.push(el);
+            first.set(el, el.getBoundingClientRect());
+          } else if (visible) leaving.push(el);
+          else if (want) entering.push(el);
         });
-        if (empty) empty.hidden = shown > 0;
+
+        const mine = ++filterToken;
+        const alive = () => mine === filterToken;
+
+        leaving.forEach((el) => {
+          el.animate(
+            [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.97)' }],
+            { duration: 150, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' }
+          );
+        });
+
+        const settle = () => {
+          if (!alive()) return;
+          leaving.forEach((el) => { el.hidden = true; el.getAnimations().forEach((a) => a.cancel()); });
+          entering.forEach((el) => { el.hidden = false; });
+          if (empty) empty.hidden = cards.some(match);
+
+          staying.forEach((el) => {
+            const f = first.get(el);
+            const l = el.getBoundingClientRect();
+            const dx = f.left - l.left;
+            const dy = f.top - l.top;
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+            el.animate(
+              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+              { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }
+            );
+          });
+
+          entering.forEach((el, i) => {
+            el.animate(
+              [{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }],
+              { duration: 260, delay: i * 35, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'both' }
+            );
+          });
+
+          window.setTimeout(() => {
+            if (!alive()) return;
+            entering.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+            filterToken = 0;
+          }, 300 + entering.length * 35);
+        };
+
+        window.setTimeout(settle, leaving.length ? 160 : 0);
       });
     });
   }
@@ -466,27 +592,16 @@
           if (other === item) return;
           other.classList.remove('open');
           const ob = other.querySelector('.faq-q');
-          const op = other.querySelector('.faq-a');
           if (ob) ob.setAttribute('aria-expanded', 'false');
-          if (op) op.style.height = '0px';
         });
 
         item.classList.toggle('open', !open);
         btn.setAttribute('aria-expanded', String(!open));
-        panel.style.height = open ? '0px' : `${panel.scrollHeight}px`;
       });
     });
   };
   initFaq();
   document.addEventListener('bz:render', initFaq);
-
-  window.addEventListener('resize', () => {
-    document.querySelectorAll('.faq-item.open .faq-a').forEach((panel) => {
-      panel.style.height = 'auto';
-      const h = panel.scrollHeight;
-      panel.style.height = `${h}px`;
-    });
-  });
 
   /* ---------- 列表筛选（成果页 / 博客页通用） ---------- */
   const filters = document.querySelectorAll('.filter');
@@ -626,10 +741,12 @@
   let railRaf = 0;
   let railIdle = 0;
   let railDrag = null;
+  let railTotal = 0; // 缓存页面总高度，滚动时不再反复读 scrollHeight
 
   const railMetrics = () => {
     const view = window.innerHeight;
-    const total = Math.max(document.documentElement.scrollHeight, view);
+    if (!railTotal) railTotal = Math.max(document.documentElement.scrollHeight, view);
+    const total = railTotal;
     const max = Math.max(total - view, 1);
     // 滑块最短 44px，长页面也不会细成一条线
     const height = Math.max(44, Math.round((view / total) * view));
@@ -667,7 +784,16 @@
   };
 
   window.addEventListener('scroll', railAwake, { passive: true });
-  window.addEventListener('resize', () => { railQueue(); railAwake(); }, { passive: true });
+  window.addEventListener('resize', () => {
+    railTotal = 0;
+    railQueue();
+    railAwake();
+  }, { passive: true });
+  // 数据渲染完 / 图片加载完，页面高度可能变了，重新量一次
+  document.addEventListener('bz:render', () => { railTotal = 0; railQueue(); });
+  document.addEventListener('load', (e) => {
+    if (e.target && e.target.tagName === 'IMG') { railTotal = 0; railQueue(); }
+  }, true);
   railQueue();
 
   railThumb.addEventListener('pointerenter', () => rail.classList.add('is-hover'));
@@ -703,4 +829,109 @@
   };
   railThumb.addEventListener('pointerup', railRelease);
   railThumb.addEventListener('pointercancel', railRelease);
+
+  /* ---------- 季节粒子：8–12 个，低透明度，只做氛围 ---------- */
+  const initAmbient = () => {
+    if (reduce || (conn && conn.saveData)) return;
+    const month = new Date().getMonth() + 1;
+    let kind = '';
+    if (month === 2) kind = 'ember';            // 灯会前后：几点灯火
+    else if (month >= 3 && month <= 5) kind = 'petal';
+    else if (month >= 9 && month <= 11) kind = 'leaf';
+    else if (month === 12 || month === 1) kind = 'snow';
+    if (!kind) return;
+
+    const count = window.innerWidth < 720 ? 8 : 12;
+    const box = document.createElement('div');
+    box.className = 'ambient ambient-' + kind;
+    box.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < count; i++) {
+      const dot = document.createElement('i');
+      dot.style.left = (3 + Math.random() * 94).toFixed(2) + 'vw';
+      dot.style.width = dot.style.height = (3 + Math.random() * 3.5).toFixed(1) + 'px';
+      dot.style.setProperty('--dx', ((Math.random() * 2 - 1) * 70).toFixed(0) + 'px');
+      dot.style.setProperty('--o', (0.18 + Math.random() * 0.2).toFixed(2));
+      dot.style.animationDuration = (14 + Math.random() * 18).toFixed(1) + 's';
+      dot.style.animationDelay = (-Math.random() * 30).toFixed(1) + 's';
+      box.appendChild(dot);
+    }
+    document.body.appendChild(box);
+  };
+  initAmbient();
+
+  /* ---------- 页脚：服务器状态 ----------
+     只显示服务器在线状态；如果 mcsrvstat 返回了玩家名单，
+     也只和 members 表里的白鹭洲成员对一下，不列其他玩家。 */
+  const initServerStatus = () => {
+    const backend = window.BAILUZHOU_BACKEND || {};
+    const srv = backend.server || {};
+    if (!srv.host) return;
+    const foot = document.querySelector('.foot-in > div');
+    if (!foot) return;
+
+    const label = srv.label || '服务器';
+    const cacheKey = 'bz.srv.' + srv.host;
+    const el = document.createElement('span');
+    el.className = 'server-status';
+    el.hidden = true;
+    el.setAttribute('role', 'status');
+    foot.appendChild(el);
+
+    const readCache = () => {
+      try { return JSON.parse(sessionStorage.getItem(cacheKey) || 'null'); } catch (e) { return null; }
+    };
+    const paint = (online, mine, hasList) => {
+      el.hidden = false;
+      el.classList.toggle('is-off', !online);
+      if (!online) {
+        el.textContent = label + ' 离线';
+        el.title = 'Minecraft 服务器当前没有响应';
+      } else if (hasList) {
+        el.textContent = label + ' 在线 · 白鹭洲 ' + mine + ' 人在线';
+        el.title = '只统计白鹭洲成员';
+      } else {
+        el.textContent = label + ' 在线';
+        el.title = '在线名单未开放；名单可见时只统计白鹭洲成员';
+      }
+    };
+
+    const cached = readCache();
+    if (cached && Date.now() - cached.t < 60000) {
+      paint(cached.online, cached.mine, cached.hasList);
+      return;
+    }
+
+    fetch('https://api.mcsrvstat.us/3/' + encodeURIComponent(srv.host), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const online = !!data.online;
+        const list = data.players && Array.isArray(data.players.list) ? data.players.list : [];
+        const hasList = list.length > 0;
+        const save = (mine) => {
+          try { sessionStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), online, mine, hasList })); } catch (e) {}
+          paint(online, mine, hasList);
+        };
+        if (!online || !hasList) return save(0);
+
+        const base = String(backend.url || '').replace(/\/$/, '');
+        if (!base || !backend.anonKey) return save(0);
+        fetch(base + '/rest/v1/members?select=mc_id,section&status=eq.published', {
+          headers: { apikey: backend.anonKey, Authorization: 'Bearer ' + backend.anonKey, Accept: 'application/json' },
+        })
+          .then((r) => (r.ok ? r.json() : []))
+          .then((rows) => {
+            const ids = new Set((rows || [])
+              .filter((m) => m.mc_id && m.section !== 'thanks')
+              .map((m) => String(m.mc_id).toLowerCase()));
+            save(list.filter((name) => ids.has(String(name).toLowerCase())).length);
+          })
+          .catch(() => save(0));
+      })
+      .catch(() => {});
+  };
+
+  // 放到空闲时再查，不抢首屏和数据的带宽
+  if (window.requestIdleCallback) window.requestIdleCallback(initServerStatus, { timeout: 2500 });
+  else window.setTimeout(initServerStatus, 1800);
 })();

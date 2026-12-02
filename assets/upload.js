@@ -7,7 +7,7 @@ window.BZUpload = (() => {
   'use strict';
 
   const BUCKET = 'media';
-  const MAX_SIDE = 1920;              // 长边超过就缩到这个尺寸
+  const MAX_SIDE = 1600;              // 长边超过就缩到这个尺寸
   const MAX_BYTES = 4 * 1024 * 1024;  // 原图上限（桶上还有一层 5MB）
   const OK_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
 
@@ -67,7 +67,7 @@ window.BZUpload = (() => {
       const w0 = img.naturalWidth;
       const h0 = img.naturalHeight;
       const tooBig = Math.max(w0, h0) > MAX_SIDE;
-      const tooHeavy = file.size > 700 * 1024;
+      const tooHeavy = file.size > 600 * 1024;
       if (!tooBig && !tooHeavy) return file;
 
       const scale = tooBig ? MAX_SIDE / Math.max(w0, h0) : 1;
@@ -76,7 +76,7 @@ window.BZUpload = (() => {
       canvas.height = Math.round(h0 * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      const blob = canvasBlob(canvas, 'image/webp', 0.86);
+      const blob = canvasBlob(canvas, 'image/webp', 0.82);
       if (!blob || blob.size >= file.size) return file;
       const ext = EXT_OF[blob.type] || 'png';
       return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.' + ext, { type: blob.type });

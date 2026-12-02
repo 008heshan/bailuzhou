@@ -7,9 +7,9 @@
 <meta name="description" content="白鹭洲做过的东西：主城、景观、活动场景。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=5d4fec82">
+<link rel="stylesheet" href="/assets/style.css?v=2a5385ca">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
-<script src="/assets/backend-config.js?v=5d4fec82" defer></script>
+<script src="/assets/backend-config.js?v=2a5385ca" defer></script>
 <script>document.documentElement.className += ' js';</script>
 
   <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
@@ -84,7 +84,7 @@
 <main class="section" style="padding-top:0">
   <div class="wrap">
     <div class="works-toolbar" data-reveal>
-      <span><b data-stat="works-count">6</b> 个条目 · <span data-copy="works.note">示例内容，替换成真实工程</span></span>
+      <span><b data-stat="works-count">—</b> 个条目<span class="works-note" data-copy="works.note">示例内容，替换成真实工程</span></span>
       <div class="filters" role="group" aria-label="按类型筛选">
         <button class="filter is-active" type="button" data-filter="all">全部</button>
         <button class="filter" type="button" data-filter="build">建筑</button>
@@ -93,7 +93,16 @@
       </div>
     </div>
 
-    <div class="works-grid cms-wait" id="worksGrid">
+    <div class="works-grid cms-wait cms-skeleton is-loading" id="worksGrid" data-allow-empty>
+
+      <div class="work-skel" aria-hidden="true">
+        <div class="ws-plate"></div>
+        <div class="ws-body">
+          <span class="fs-line lg" style="width:52%"></span>
+          <span class="fs-line" style="width:88%"></span>
+          <span class="fs-line sm" style="width:40%"></span>
+        </div>
+      </div>
 
       <a class="work" href="#" data-cat="build" data-reveal>
         <div class="plate">
@@ -194,7 +203,7 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=5d4fec82" defer></script>
-<script src="/assets/site-data.js?v=5d4fec82" defer></script>
+<script src="/assets/app.js?v=2a5385ca" defer></script>
+<script src="/assets/site-data.js?v=2a5385ca" defer></script>
 </body>
 </html>
