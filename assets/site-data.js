@@ -368,6 +368,31 @@
     return Number.isFinite(total) ? total : null;
   };
 
+  /* 调 RPC：登录了就带上会话，匿名就用 anon key。
+     phase9 的函数没建时直接抛错，调用方各自静默降级。 */
+  const rpc = async (fn, args) => {
+    let st = null;
+    if (window.BZAuth) {
+      try { st = await window.BZAuth.ready; } catch (e) { st = null; }
+    }
+    if (st && st.session && st.client) {
+      const { data, error } = await st.client.rpc(fn, args || {});
+      if (error) throw error;
+      return data;
+    }
+    const res = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: 'Bearer ' + cfg.anonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(args || {}),
+    });
+    if (!res.ok) throw new Error(fn + ' ' + res.status);
+    return res.json();
+  };
+
   /* ---------- 列表分页 ----------
      首屏只取一页，剩下的点「再加载」再取，别一次把库拉空。 */
 
@@ -490,10 +515,14 @@
     const who = authorOf(p);
     const excerpt = md.plain(p.body, 150);
     const hasImg = String(p.body || '').indexOf('![') >= 0;
+    const whoName = `${esc(who.name)}<small>${esc(who.group)}</small>`;
+    const whoHtml = who.id && PROFILES[who.id]
+      ? `<a class="who" href="/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
+      : `<div class="who">${whoName}</div>`;
     return `<article class="topic${p.pinned ? ' is-pinned' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal data-post="${esc(p.id)}">
       <div class="topic-head">
         <span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>
-        <div class="who">${esc(who.name)}<small>${esc(who.group)}</small></div>
+        ${whoHtml}
         ${p.pinned ? '<span class="tag-pin">置顶</span>' : ''}
         <span class="when">${esc(ago(p.created_at))}</span>
       </div>
@@ -575,23 +604,80 @@
     return tpl.replace('{n}', String(n));
   };
 
-  const eventState = (d) => {
-    const m = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(d || '');
-    if (!m) return '<span class="state"></span>';
-    const t = new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-    return t >= Date.now()
+  /* 活动时间：优先用后台填的 start_at；老数据只有 12.28 / 2026.12.28
+     这种文字日期时，按当天 20:00 估一个，只用于判断结束和日历。 */
+  const eventTime = (e) => {
+    if (e.start_at) {
+      const d = new Date(e.start_at);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+    const d0 = String(e.event_date || '').trim();
+    let m = /^(\d{4})\.(\d{1,2})\.(\d{1,2})/.exec(d0);
+    if (!m) m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(d0);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], 20, 0);
+    m = /^(\d{1,2})\.(\d{1,2})/.exec(d0);
+    if (m) {
+      const now = new Date();
+      let d = new Date(now.getFullYear(), +m[1] - 1, +m[2], 20, 0);
+      if (d.getTime() < now.getTime() - 86400000 * 180) d.setFullYear(d.getFullYear() + 1);
+      return d;
+    }
+    return null;
+  };
+
+  const eventState = (e) => {
+    const d = eventTime(e);
+    if (!d) return '<span class="state"></span>';
+    return d.getTime() >= Date.now()
       ? '<span class="state is-live">筹备中</span>'
       : '<span class="state is-past">已结束</span>';
   };
 
-  const eventRow = (e) => `<article class="event" data-reveal>
+  const eventFace = (p) => {
+    const name = (p && p.name) || '成员';
+    const pic = (p && p.avatar_url) || '';
+    return `<span class="event-face" title="${esc(name)}">${pic
+      ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" data-fallback="${esc(initialOf(name))}">`
+      : esc(initialOf(name))}</span>`;
+  };
+
+  const eventRow = (e, rsvp) => {
+    const d = eventTime(e);
+    const past = !!d && d.getTime() < Date.now();
+    const mine = (rsvp && rsvp.mine) || '';
+    const going = rsvp ? (rsvp.going || 0) : 0;
+    const wait = rsvp ? (rsvp.waitlist || 0) : 0;
+    const cap = Number(e.capacity) > 0 ? Number(e.capacity) : 0;
+    const canRsvp = !!rsvp;
+    const faces = (rsvp && Array.isArray(rsvp.faces)) ? rsvp.faces : [];
+
+    const label = past
+      ? '已结束'
+      : mine === 'going' ? '已报名'
+        : mine === 'waitlist' ? '候补中' : '报名';
+
+    return `<article class="event${past ? ' is-past' : ''}" id="event-${esc(e.id)}" data-reveal>
       <div class="date">${esc(e.event_date || '')}</div>
-      <div>
+      <div class="event-main">
         <h3>${esc(e.title)}</h3>
         <p>${esc(e.description || '')}${e.place ? ' · ' + esc(e.place) : ''}</p>
+        ${e.recap ? `<p class="event-recap">${esc(e.recap)}</p>` : ''}
+        ${canRsvp || (d && !past) ? `<div class="event-signup">
+          ${canRsvp ? `<div class="event-faces">${faces.map(eventFace).join('')}</div>
+          <span class="event-count">${going}${cap ? ' / ' + cap : ''} 人已报名${wait ? ' · 候补 ' + wait : ''}</span>
+          <button class="event-rsvp${mine ? ' is-on' : ''}" type="button"
+            data-rsvp="${esc(e.id)}" data-state="${esc(mine)}" data-capacity="${cap}"
+            ${past ? 'disabled' : ''}
+            title="${past ? '活动已经结束' : mine ? '点一下取消报名' : '报名这个活动'}">${label}</button>` : ''}
+          ${d && !past ? `<button class="event-cal" type="button" data-ics="${esc(e.id)}"
+            data-ics-title="${esc(e.title || '')}" data-ics-time="${esc(d.toISOString())}"
+            data-ics-place="${esc(e.place || '')}" data-ics-desc="${esc(e.description || '')}"
+            title="下载日历文件">日历</button>` : ''}
+        </div>` : ''}
       </div>
-      ${eventState(e.event_date)}
+      ${eventState(e)}
     </article>`;
+  };
 
   /* 历史条目：有图就带缩略图，点开由 assets/gallery.js 接管 */
   const historyRow = (h) => `<article class="town-item${h.image_url ? ' has-shot' : ''}" data-reveal>
@@ -777,7 +863,13 @@
     if (machineList) need.push(api('machines', 'select=*&status=eq.published&order=sort.asc'));
     if (seatList) need.push(api('election_seats', 'select=*&status=eq.published&order=sort.asc'));
 
+    // 活动报名概况和活动列表并行拿；phase9 没跑就返回 null，不显示报名控件
+    const rsvpLoad = eventsBox
+      ? Promise.resolve().then(() => rpc('events_rsvp_overview')).catch(() => null)
+      : Promise.resolve(null);
+
     const results = await Promise.allSettled(need);
+    const rsvpMap = await rsvpLoad;
     await profilesLoad;
 
     let i = 0;
@@ -887,7 +979,8 @@
       if (rows || allowEmpty) {
         const list = rows || [];
         if (list.length) {
-          touched = swap(eventsBox, list.map(eventRow).join('')) || touched;
+          const rsvpOf = rsvpMap || {};
+          touched = swap(eventsBox, list.map((e) => eventRow(e, rsvpOf[e.id])).join('')) || touched;
           reveal(eventsBox);
         } else if (allowEmpty) {
           touched = swap(eventsBox, blankCard('events')) || touched;
@@ -941,6 +1034,8 @@
     if (copyTouched || touched) document.dispatchEvent(new CustomEvent('bz:render'));
     if (feedList) syncLikes();
     syncMyCard();
+    syncCheckin();
+    syncLeaderboard();
   }
 
   // 登录状态变了（换标签页登录/退出）也同步左栏
@@ -1021,6 +1116,97 @@
         }).join('');
       }
     }
+  }
+
+  /* ---------- 左栏：签到 ---------- */
+
+  async function syncCheckin() {
+    const box = document.querySelector('#checkinBox');
+    if (!box || !window.BZAuth) return;
+    const st = await window.BZAuth.ready;
+    if (!st || !st.session) return; // 游客保留静态引导
+
+    if (!window.BZAuth.isMember()) {
+      box.innerHTML = `<p class="rail-note">账号还没激活，先兑换邀请码再签到。</p>
+        <div class="rail-actions"><a class="rail-btn is-solid" href="/account/">去激活</a></div>`;
+      return;
+    }
+
+    let card = null;
+    try {
+      card = await rpc('islander_card');
+    } catch (e) {
+      const holder = box.closest('.rail-card');
+      if (holder) holder.hidden = true;  // phase9 没跑就不摆空卡
+      return;
+    }
+    if (!card) return;
+
+    const s = card.stats || {};
+    const checked = (s.streak || 0) > 0;
+    box.innerHTML = `
+      <div class="checkin-line"><b>${s.streak || 0}</b><span>天连续</span><em>累计 ${s.checkins || 0} 天</em></div>
+      <p class="rail-note">${checked ? '今天已经签过了，明天再来。' : '每天来一次，连续 7 天会拿到一枚徽章。'}</p>
+      <div class="rail-actions">
+        <button class="rail-btn is-solid" type="button" data-checkin ${checked ? 'disabled' : ''}>${checked ? '今天已签到' : '签到'}</button>
+        <a class="rail-btn" href="/islander/?id=${esc(st.session.user.id)}">我的名片</a>
+      </div>`;
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-checkin]');
+    if (!btn || !window.BZAuth) return;
+    btn.disabled = true;
+    btn.textContent = '签到中…';
+    try {
+      const r = await rpc('check_in');
+      toast(r && r.streak ? `签到成功，连续 ${r.streak} 天` : '签到成功');
+      syncCheckin();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '签到';
+      toast(err.message || '签到没成功');
+    }
+  });
+
+  /* ---------- 右栏：本周活跃 ---------- */
+
+  async function syncLeaderboard() {
+    const card = document.querySelector('#activeCard');
+    if (!card) return;
+
+    let data = null;
+    try {
+      data = await rpc('activity_leaderboard');
+    } catch (e) {
+      return;
+    }
+    const top = (data && Array.isArray(data.top)) ? data.top : [];
+    const body = card.querySelector('[data-active-list]');
+    if (!body) return;
+
+    if (!top.length) {
+      card.hidden = true;
+      return;
+    }
+
+    body.innerHTML = top.map((r) => {
+      const who = { name: r.name, avatar: r.avatar_url || '' };
+      return `<a class="active-row" href="/islander/?id=${esc(r.id)}">
+        <span class="active-rank">${r.rank}</span>
+        <span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>
+        <span class="active-name">${esc(r.name)}</span>
+        <b>${r.points}</b>
+      </a>`;
+    }).join('');
+
+    if (data.me) {
+      body.insertAdjacentHTML('beforeend',
+        `<div class="active-me">你本周第 ${data.me.rank} 名 · ${data.me.points} 分</div>`);
+    }
+
+    card.hidden = false;
+    card.classList.add('is-in');
   }
 
   /* ---------- 点赞：登录 + 已激活才能点 ---------- */
@@ -1146,6 +1332,107 @@
       toast('已复制：' + text);
     } catch (err) {
       window.prompt('复制这个坐标：', text);
+    }
+  });
+
+  /* ---------- 活动报名 / 日历 ---------- */
+
+  const paintEventCount = (row, data) => {
+    const el = row && row.querySelector('.event-count');
+    if (!el) return;
+    const cap = Number(data.capacity) > 0 ? Number(data.capacity) : 0;
+    el.textContent = (data.going || 0) + (cap ? ' / ' + cap : '') + ' 人已报名' +
+      (data.waitlist ? ' · 候补 ' + data.waitlist : '');
+  };
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-rsvp]');
+    if (btn) {
+      e.preventDefault();
+      if (!window.BZAuth) {
+        location.href = '/account/?next=' + encodeURIComponent('/events/');
+        return;
+      }
+      const st = await window.BZAuth.ready;
+      if (!st || !st.session) {
+        location.href = '/account/?next=' + encodeURIComponent('/events/');
+        return;
+      }
+      if (!window.BZAuth.isMember()) {
+        location.href = '/account/';
+        return;
+      }
+
+      const id = btn.dataset.rsvp;
+      const was = btn.dataset.state;
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '处理中…';
+      try {
+        const data = await rpc(was ? 'cancel_rsvp' : 'rsvp_event', { p_event: id });
+        const next = data && (data.status === 'going' || data.status === 'waitlist')
+          ? data.status : '';
+        btn.dataset.state = next;
+        btn.classList.toggle('is-on', !!next);
+        btn.textContent = next === 'going' ? '已报名' : next === 'waitlist' ? '候补中' : '报名';
+        const row = btn.closest('.event');
+        paintEventCount(row, data || {});
+        // 名额变化会牵动候补转正，头像也一起刷新
+        rpc('events_rsvp_overview').then((ov) => {
+          const info = ov && ov[id];
+          if (!info) return;
+          paintEventCount(row, info);
+          const facesEl = row && row.querySelector('.event-faces');
+          if (facesEl) facesEl.innerHTML = (info.faces || []).map(eventFace).join('');
+        }).catch(() => { /* 头像刷新失败不影响操作 */ });
+        toast(next === 'going' ? '报名成功'
+          : next === 'waitlist' ? '名额满了，已进候补'
+            : '已取消报名');
+      } catch (err) {
+        btn.textContent = oldText;
+        toast(err.message || '操作没成功');
+      }
+      btn.disabled = false;
+      return;
+    }
+
+    const cal = e.target.closest('[data-ics]');
+    if (cal) {
+      e.preventDefault();
+      const start = new Date(cal.dataset.icsTime || '');
+      if (Number.isNaN(start.getTime())) return;
+      const end = new Date(start.getTime() + 2 * 3600000);
+      const stamp = (d) => d.getUTCFullYear() +
+        String(d.getUTCMonth() + 1).padStart(2, '0') +
+        String(d.getUTCDate()).padStart(2, '0') + 'T' +
+        String(d.getUTCHours()).padStart(2, '0') +
+        String(d.getUTCMinutes()).padStart(2, '0') +
+        String(d.getUTCSeconds()).padStart(2, '0') + 'Z';
+      const text = (v) => String(v || '')
+        .replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+        .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+      const title = cal.dataset.icsTitle || '白鹭洲活动';
+      const lines = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bailuzhou//CN',
+        'BEGIN:VEVENT',
+        'UID:event-' + cal.dataset.ics + '@bailuzhou.top',
+        'DTSTAMP:' + stamp(new Date()),
+        'DTSTART:' + stamp(start),
+        'DTEND:' + stamp(end),
+        'SUMMARY:' + text(title),
+        'LOCATION:' + text(cal.dataset.icsPlace || ''),
+        'DESCRIPTION:' + text(cal.dataset.icsDesc || ''),
+        'END:VEVENT', 'END:VCALENDAR',
+      ];
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = title.replace(/[\\/:*?"<>|]/g, '-') + '.ics';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('日历文件已下载');
     }
   });
 

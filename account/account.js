@@ -19,6 +19,19 @@
   let avaTouched = false;    // 用户动过头像就别在重绘时用旧值覆盖回去
   let pwdOpen = false;       // 展开「改密码」
   let postCat = 'daily';     // 编辑投稿时的分类
+  let phase9 = false;        // 岛民系统（名片/邀请/签到）是否已启用
+  let islanderMsg = '';      // 岛民档案里的就地提示
+
+  const params = new URLSearchParams(location.search);
+  const inviteCode = (params.get('code') || '').trim();
+  const nextUrl = params.get('next') || '';
+
+  // 点邀请链接来的朋友多半还没账号，直接停在注册这一页
+  if (inviteCode) {
+    mode = 'signup';
+    const lede = document.querySelector('.page-head .lede');
+    if (lede) lede.textContent = '朋友邀请你加入白鹭洲。注册并激活后，就可以点赞、评论和投稿了。';
+  }
 
   // 从重置邮件回来：SDK 会把 token 放在 hash 里，这里先记下来再让它清掉
   let recovering = location.search.indexOf('reset=1') >= 0
@@ -55,6 +68,10 @@
   /* ---------- 登录 / 注册 / 忘记密码 ---------- */
 
   const loginForm = (err, ok) => `
+    ${inviteCode ? `<div class="acct-invite">
+      <b>朋友邀请你加入白鹭洲</b>
+      <span>邀请码已经填好，注册或登录后会自动用上。</span>
+    </div>` : ''}
     <div class="acct-tabs">
       <button class="acct-tab ${mode === 'login' ? 'is-on' : ''}" data-mode="login" type="button">登录</button>
       <button class="acct-tab ${mode === 'signup' ? 'is-on' : ''}" data-mode="signup" type="button">注册</button>
@@ -72,7 +89,7 @@
         <input name="nickname" type="text" maxlength="16" placeholder="群里怎么叫你就填什么，之后还能改">
       </label>
       <label class="acct-field"><span>邀请码</span>
-        <input name="code" type="text" placeholder="没有码可以先空着，登录后再兑换">
+        <input name="code" type="text" value="${esc(inviteCode)}" placeholder="没有码可以先空着，登录后再兑换">
       </label>` : ''}
       <button class="btn btn-primary acct-submit" type="submit">${mode === 'login' ? '登录' : '注册'}</button>
     </form>
@@ -128,6 +145,13 @@
         <label class="acct-field"><span>昵称</span>
           <input name="nickname" type="text" maxlength="16" value="${esc(name)}" placeholder="最多 16 个字">
         </label>
+        ${phase9 ? `
+        <label class="acct-field"><span>一句话介绍</span>
+          <input name="bio" type="text" maxlength="60" value="${esc((state.profile && state.profile.bio) || '')}" placeholder="名片上显示，一句话就够">
+        </label>
+        <label class="acct-field"><span>正版 ID</span>
+          <input name="mc_id" type="text" maxlength="32" value="${esc((state.profile && state.profile.mc_id) || '')}" placeholder="填了名片会用皮肤头像">
+        </label>` : ''}
         <div class="acct-field">
           <span>头像</span>
           <div class="acct-ava-row">
@@ -185,7 +209,7 @@
       <p class="acct-hint" style="margin:0 0 14px">账号注册好了，还差一步：填一个邀请码才能发言。</p>
       <form id="codeForm">
         <label class="acct-field"><span>邀请码</span>
-          <input name="code" type="text" required placeholder="例如 BAILUZHOU-2026">
+          <input name="code" type="text" required value="${esc(inviteCode)}" placeholder="例如 BAILUZHOU-2026">
         </label>
         <button class="btn btn-primary acct-submit" type="submit">兑换</button>
       </form>
@@ -259,10 +283,15 @@
       e.preventDefault();
       const btn = document.getElementById('profileSave');
       const nick = form.elements.nickname.value;
+      const patch = { nickname: nick, avatar_url: avaUrl };
+      if (phase9) {
+        patch.bio = form.elements.bio ? form.elements.bio.value : '';
+        patch.mc_id = form.elements.mc_id ? form.elements.mc_id.value : '';
+      }
       btn.disabled = true;
       btn.textContent = '保存中…';
       try {
-        await window.BZAuth.updateProfile({ nickname: nick, avatar_url: avaUrl });
+        await window.BZAuth.updateProfile(patch);
         avaTouched = false;
         render('资料已更新。');
       } catch (err) {
@@ -479,6 +508,111 @@
     load();
   };
 
+  /* ---------- 岛民档案 / 邀请朋友 ---------- */
+
+  const badgeChip = (b) => `<span class="mini-badge${b.earned ? ' is-on' : ''}" title="${esc(b.desc || '')}">${esc(b.name)}</span>`;
+
+  const bindIslander = async () => {
+    if (!phase9) return;
+    const mini = document.getElementById('islanderMini');
+    const invite = document.getElementById('inviteCard');
+    if (!mini && !invite) return;
+
+    const st = window.BZAuth.state;
+    if (!st.session || !st.client) return;
+
+    let card = null;
+    let code = '';
+    try {
+      const [c, k] = await Promise.all([
+        st.client.rpc('islander_card'),
+        st.client.rpc('my_invite_code'),
+      ]);
+      if (c.error) throw c.error;
+      card = c.data;
+      if (!k.error) code = k.data || '';
+    } catch (err) {
+      if (mini) mini.innerHTML = `<p class="acct-hint">岛民档案读取失败：${esc(err.message || '稍后再试')}</p>`;
+      if (invite) invite.innerHTML = '<p class="acct-hint">邀请码暂时读不到。</p>';
+      return;
+    }
+    if (!card) return;
+
+    const s = card.stats || {};
+    const earned = (card.badges || []).filter((b) => b.earned);
+    const next = (card.badges || []).find((b) => !b.earned);
+
+    if (mini) {
+      mini.innerHTML = `
+        ${islanderMsg ? `<p class="acct-msg ok">${esc(islanderMsg)}</p>` : ''}
+        <div class="mini-stats">
+          <div><b>${s.posts || 0}</b><span>动态</span></div>
+          <div><b>${s.likes || 0}</b><span>获赞</span></div>
+          <div><b>${s.streak || 0}</b><span>连续签到</span></div>
+          <div><b>${card.joined_days || 0}</b><span>加入天数</span></div>
+        </div>
+        <div class="mini-badges">
+          ${earned.map(badgeChip).join('')}
+          ${next ? `<span class="mini-badge is-next">下一枚 ${esc(next.name)} ${Math.min(next.now || 0, next.need || 1)}/${next.need || 1}</span>` : ''}
+        </div>
+        <div class="mini-actions">
+          <button class="btn btn-ghost acct-mini" type="button" data-acct-checkin
+            ${(s.streak || 0) > 0 ? 'disabled' : ''}>${(s.streak || 0) > 0 ? '今天已签到' : '签到'}</button>
+          <a class="btn btn-ghost acct-mini" href="/islander/?id=${esc(st.session.user.id)}">看名片</a>
+        </div>`;
+    }
+
+    if (invite) {
+      const link = location.origin + '/account/?code=' + encodeURIComponent(code);
+      invite.innerHTML = code
+        ? `<div class="invite-row"><code>${esc(code)}</code>
+             <button class="acct-clear" type="button" data-copy-invite>复制链接</button>
+           </div>
+           <p class="acct-hint">朋友点开链接注册，邀请码会自动填好。已经带进来 ${s.invites || 0} 位。</p>
+           <p class="acct-msg" id="inviteMsg" hidden></p>`
+        : '<p class="acct-hint">邀请码暂时读不到。</p>';
+
+      const btn = invite.querySelector('[data-copy-invite]');
+      if (btn && code) {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+            const m = document.getElementById('inviteMsg');
+            if (m) {
+              m.textContent = '邀请链接已复制，发给朋友就行。';
+              m.hidden = false;
+            }
+            btn.textContent = '已复制';
+            setTimeout(() => { btn.textContent = '复制链接'; }, 1800);
+          } catch (err) {
+            window.prompt('复制这个邀请链接：', link);
+          }
+        });
+      }
+    }
+
+    islanderMsg = '';
+  };
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-acct-checkin]');
+    if (!btn || !window.BZAuth || !phase9) return;
+    const st = window.BZAuth.state;
+    if (!st.session || !st.client) return;
+
+    btn.disabled = true;
+    btn.textContent = '签到中…';
+    try {
+      const { data, error } = await st.client.rpc('check_in');
+      if (error) throw error;
+      islanderMsg = data && data.streak ? `签到成功，连续 ${data.streak} 天。` : '签到成功。';
+      await bindIslander();
+    } catch (err) {
+      islanderMsg = '签到没成功：' + (err.message || '稍后再试');
+      await bindIslander();
+    }
+  });
+
   /* ---------- 登录 / 兑换 / 退出 ---------- */
 
   const bind = () => {
@@ -510,7 +644,23 @@
             await window.BZAuth.signup(email, password, nickname);
             if (code) await window.BZAuth.redeem(code);
           }
+
+          // 从邀请链接进来的：登录后自动兑换，不用再找一遍码
+          let redeemErr = '';
+          if (inviteCode && !window.BZAuth.isMember()) {
+            try {
+              await window.BZAuth.redeem(inviteCode);
+            } catch (err) {
+              redeemErr = err.message;
+            }
+          }
+
           render();
+          if (redeemErr) {
+            flash(redeemErr);
+          } else if (/^\/(?!\/)/.test(nextUrl)) {
+            location.href = nextUrl;
+          }
         } catch (err) {
           btn.disabled = false;
           btn.textContent = mode === 'login' ? '登录' : '注册';
@@ -578,12 +728,13 @@
   /* ---------- 右栏指引：按登录态换内容（静态兜底是游客版） ---------- */
 
   const guideEl = document.getElementById('acctGuide');
+  const inviteEl = document.getElementById('acctInvite');
 
   const guideGuest = `
     <div class="acct-side-kicker">JOIN · 怎么加入</div>
     <ol class="acct-steps">
       <li><b>注册账号</b><span>邮箱加密码就行，一分钟的事</span></li>
-      <li><b>兑换邀请码</b><span>没码的话，找群里要一个</span></li>
+      <li><b>${inviteCode ? '邀请码已就绪' : '兑换邀请码'}</b><span>${inviteCode ? '注册后会自动用上，不用再找' : '没码的话，找群里要一个'}</span></li>
       <li><b>成为成员</b><span>点赞、评论、投稿全都开放</span></li>
     </ol>`;
 
@@ -595,23 +746,41 @@
       <li><b>马上能发言</b><span>点赞、评论、投稿全都开放</span></li>
     </ol>`;
 
-  const guideMember = `
-    <div class="acct-side-kicker">MEMBER · 你的账号</div>
-    <ul class="acct-perks">
-      <li>点赞和评论，随便用</li>
-      <li>投稿先进审核队列，过了就上社区</li>
-      <li>头像和昵称随时能改</li>
-      <li>忘了密码可以用邮箱重置</li>
-    </ul>`;
+  const guideMember = (st) => `
+    <div class="acct-side-head">
+      <div class="acct-side-kicker">ISLANDER · 岛民档案</div>
+      <a class="acct-side-link" href="/islander/?id=${esc(st.session.user.id)}">完整名片 →</a>
+    </div>
+    <div class="islander-mini" id="islanderMini"><p class="acct-hint">读取中…</p></div>`;
 
   const paintGuide = () => {
     if (!guideEl) return;
     const api = window.BZAuth;
-    if (api.configured === false) { guideEl.hidden = true; return; }
+    if (api.configured === false) {
+      guideEl.hidden = true;
+      if (inviteEl) inviteEl.hidden = true;
+      return;
+    }
     const st = api.state;
-    if (!st.session) guideEl.innerHTML = guideGuest;
-    else if (!api.isMember()) guideEl.innerHTML = guidePending;
-    else guideEl.innerHTML = guideMember;
+
+    if (!st.session) {
+      guideEl.hidden = false;
+      guideEl.innerHTML = guideGuest;
+      if (inviteEl) inviteEl.hidden = true;
+    } else if (!api.isMember()) {
+      guideEl.hidden = false;
+      guideEl.innerHTML = guidePending;
+      if (inviteEl) inviteEl.hidden = true;
+    } else if (!phase9) {
+      // 岛民系统没启用时，不再摆那张「你的账号」说明卡
+      guideEl.hidden = true;
+      guideEl.innerHTML = '';
+      if (inviteEl) inviteEl.hidden = true;
+    } else {
+      guideEl.hidden = false;
+      guideEl.innerHTML = guideMember(st);
+      if (inviteEl) inviteEl.hidden = false;
+    }
   };
 
   /* ---------- 渲染 ---------- */
@@ -655,6 +824,7 @@
     pendingMsg = '';
     bind();
     paintGuide();
+    bindIslander();
   };
 
   if (!window.BZAuth) {
@@ -662,12 +832,27 @@
     return;
   }
 
-  window.BZAuth.ready.then(() => {
+  // 岛民系统是 phase9 才有的；先探一下，没启用就把相关区块藏起来
+  const detectPhase9 = async () => {
+    const st = window.BZAuth.state;
+    if (!st.session || !st.client) { phase9 = false; return; }
+    try {
+      const { error } = await st.client.rpc('islander_card');
+      phase9 = !error;
+    } catch (e) {
+      phase9 = false;
+    }
+  };
+
+  window.BZAuth.ready.then(async () => {
     const st = window.BZAuth.state;
     avaUrl = (st.profile && st.profile.avatar_url) || '';
+
+    await detectPhase9();
     render();
-    window.BZAuth.onChange((s) => {
+    window.BZAuth.onChange(async (s) => {
       if (!s.client) return;
+      await detectPhase9();
       render();
     });
   });

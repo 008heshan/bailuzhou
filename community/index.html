@@ -7,12 +7,12 @@
 <meta name="description" content="白鹭洲社区：征集、委托、纪录、工单，以及长一点的复盘和方法。谁在做、做到哪一步，都在这里。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=ddd53317">
+<link rel="stylesheet" href="/assets/style.css?v=c9378990">
 <link rel="alternate" type="application/rss+xml" title="白鹭洲 · 文章与动态" href="/feed.xml">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://mc-heads.net">
 <link rel="dns-prefetch" href="https://minotar.net">
-<script src="/assets/backend-config.js?v=ddd53317" defer></script>
+<script src="/assets/backend-config.js?v=c9378990" defer></script>
 <script>document.documentElement.className += ' js';</script>
 
   <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
@@ -98,7 +98,17 @@
         </div>
       </div>
 
-      <div class="rail-card" data-reveal style="--d:60ms">
+      <div class="rail-card checkin-card" data-reveal style="--d:60ms">
+        <div class="rail-title">岛民签到 <span>CHECK-IN</span></div>
+        <div class="checkin" id="checkinBox">
+          <p class="rail-note">登录后每天来签个到。连续 7 天会拿到一枚徽章。</p>
+          <div class="rail-actions">
+            <a class="rail-btn is-solid" href="/account/?next=/community/">登录</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail-card" data-reveal style="--d:120ms">
         <div class="rail-title">我的最近动态 <span>FEED</span></div>
         <div id="myFeed">
           <p class="rail-empty" data-copy="community.feed_hint">登录后这里会出现你发过的东西。</p>
@@ -210,6 +220,11 @@
         <div data-hot-list></div>
       </div>
 
+      <div class="rail-card" id="activeCard" data-reveal style="--d:120ms" hidden>
+        <div class="rail-title">本周活跃 <span>WEEK</span></div>
+        <div data-active-list></div>
+      </div>
+
     </aside>
 
   </div>
@@ -238,11 +253,11 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=ddd53317" defer></script>
-<script src="/assets/md.js?v=ddd53317" defer></script>
-<script src="/assets/auth.js?v=ddd53317" defer></script>
-<script src="/assets/upload.js?v=ddd53317" defer></script>
-<script src="/assets/site-data.js?v=ddd53317" defer></script>
+<script src="/assets/app.js?v=c9378990" defer></script>
+<script src="/assets/md.js?v=c9378990" defer></script>
+<script src="/assets/auth.js?v=c9378990" defer></script>
+<script src="/assets/upload.js?v=c9378990" defer></script>
+<script src="/assets/site-data.js?v=c9378990" defer></script>
 
 <div class="publish-modal" id="publishModal" hidden>
   <div class="pm-backdrop" data-close></div>

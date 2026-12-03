@@ -80,9 +80,10 @@
       state.profile = null;
       return null;
     }
+    // 用 * 而不是列清单：新版资料字段还没跑 SQL 时，旧账号也不该整份读不出来
     const { data, error } = await state.client
       .from('profiles')
-      .select('id, nickname, invited, avatar_url')
+      .select('*')
       .eq('id', state.session.user.id)
       .maybeSingle();
     state.profile = error ? null : data;
@@ -198,7 +199,7 @@
       return true;
     },
 
-    /* 改昵称 / 换头像。profiles 的 RLS 只允许本人改自己那一行 */
+    /* 改昵称 / 头像 / 名片资料。profiles 的 RLS 只允许本人改自己那一行 */
     async updateProfile(patch) {
       await ensureClient();
       if (!state.session) throw new Error('还没登录。');
@@ -212,10 +213,28 @@
       if (patch.avatar_url !== undefined) {
         clean.avatar_url = String(patch.avatar_url || '').trim() || null;
       }
+      if (patch.bio !== undefined) {
+        clean.bio = String(patch.bio || '').trim().slice(0, 60) || null;
+      }
+      if (patch.mc_id !== undefined) {
+        clean.mc_id = String(patch.mc_id || '').trim().slice(0, 32) || null;
+      }
       if (!Object.keys(clean).length) return state.profile;
 
-      const { error } = await state.client
+      let { error } = await state.client
         .from('profiles').update(clean).eq('id', state.session.user.id);
+
+      // phase9.sql 还没跑：先把旧字段存上，别让昵称头像也跟着存不了
+      if (error && /bio|mc_id/i.test(error.message || '') && /column|schema/i.test(error.message || '')) {
+        delete clean.bio;
+        delete clean.mc_id;
+        if (Object.keys(clean).length) {
+          ({ error } = await state.client
+            .from('profiles').update(clean).eq('id', state.session.user.id));
+        } else {
+          error = null;
+        }
+      }
       if (error) throw new Error(friendlyProfile(error.message));
       await loadProfile();
       emit();
@@ -228,6 +247,9 @@
     const s = String(m || '');
     if (/avatar_url/i.test(s) && /column|schema/i.test(s)) {
       return '数据库还差一个字段：去 Supabase 跑一遍 supabase/phase3.sql。';
+    }
+    if (/bio|mc_id/i.test(s) && /column|schema/i.test(s)) {
+      return '数据库还差名片字段：去 Supabase 跑一遍 supabase/phase9.sql。';
     }
     if (/row-level security|permission denied/i.test(s)) return '没有权限改这份资料，重新登录再试。';
     return s;

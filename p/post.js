@@ -54,6 +54,7 @@
     const pic = (pf && pf.avatar_url) || '';
     const initial = initialOf(name);
     return {
+      id: userId || '',
       name,
       has: !!pic,
       html: pic
@@ -107,9 +108,12 @@
     setMeta('meta[property="og:url"]', location.href);
     $('#kicker').textContent = 'COMMUNITY · ' + cat + (post.pinned ? ' · 置顶' : '');
     $('#title').textContent = post.title || '（无标题）';
+    const whoName = `${esc(who.name)}${post.author_group ? `<small>${esc(post.author_group)}</small>` : ''}`;
     $('#byline').innerHTML = `
       <span class="avatar${who.has ? ' has-skin' : ''}">${who.html}</span>
-      <span class="tb-who">${esc(who.name)}${post.author_group ? `<small>${esc(post.author_group)}</small>` : ''}</span>
+      ${who.id && PROFILES[who.id]
+        ? `<a class="tb-who" href="/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
+        : `<span class="tb-who">${whoName}</span>`}
       <span class="tb-time">${esc(ago(post.created_at))}</span>`;
 
     $('#body').innerHTML = md.html(post.body || '');
@@ -229,7 +233,9 @@
       <span class="avatar${who.has ? ' has-skin' : ''}">${who.html}</span>
       <div class="cmt-main">
         <div class="cmt-top">
-          <b>${esc(who.name)}</b>
+          ${who.id && PROFILES[who.id]
+            ? `<a class="cmt-who" href="/islander/?id=${encodeURIComponent(who.id)}">${esc(who.name)}</a>`
+            : `<b>${esc(who.name)}</b>`}
           <span class="when">${esc(ago(c.created_at))}</span>
           ${me ? '<button class="cmt-del" type="button" data-del-cmt="' + esc(c.id) + '">删除</button>' : ''}
         </div>

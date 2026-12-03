@@ -91,6 +91,129 @@
 
   window.BZSkin = { url: skinUrl, imgHtml: skinImg };
 
+  /* ---------- 通知铃铛 ----------
+     大多数页面没有加载 auth.js；只有本地有登录痕迹时才补加载一份，
+     匿名读者不多下脚本。铃铛先占位隐藏，确认是登录用户再出现。 */
+  const ASSET_V = (() => {
+    const src = (document.currentScript && document.currentScript.src) || '';
+    const m = /[?&]v=([A-Za-z0-9]+)/.exec(src);
+    return m ? '?v=' + m[1] : '';
+  })();
+
+  const BELL_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M18 9a6 6 0 10-12 0c0 5-2 6-2 6h16s-2-1-2-6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 19a2.2 2.2 0 004 0" stroke-linecap="round"/></svg>';
+
+  const bellNodes = [];
+  const bellDots = [];
+  const makeBell = (cls) => {
+    const a = document.createElement('a');
+    a.className = 'nav-bell ' + cls;
+    a.href = '/notifications/';
+    a.setAttribute('aria-label', '通知');
+    a.innerHTML = BELL_ICON + '<span class="nav-bell-dot" hidden></span>';
+    a.hidden = true;
+    bellDots.push(a.querySelector('.nav-bell-dot'));
+    bellNodes.push(a);
+    return a;
+  };
+
+  const bellBar = document.querySelector('.nav-links');
+  if (bellBar) {
+    bellBar.insertBefore(makeBell('nav-bell-desktop'), bellBar.querySelector('.nav-cta'));
+  }
+  const bellNav = document.querySelector('.nav-in');
+  if (bellNav) {
+    bellNav.insertBefore(makeBell('nav-bell-mobile'), document.getElementById('navToggle'));
+  }
+  let drawerBell = null;
+  const bellDrawer = document.getElementById('navDrawer');
+  if (bellDrawer) {
+    drawerBell = document.createElement('a');
+    drawerBell.href = '/notifications/';
+    drawerBell.className = 'nav-bell-drawer';
+    drawerBell.innerHTML = '通知<em class="nav-bell-num" hidden></em>';
+    drawerBell.hidden = true;
+    bellDrawer.insertBefore(drawerBell, bellDrawer.querySelector('.drawer-cta'));
+  }
+
+  const hasSessionHint = () => {
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        if (/^sb-.*-auth-token$/.test(localStorage.key(i) || '')) return true;
+      }
+    } catch (e) { /* 隐私模式 */ }
+    return false;
+  };
+
+  const ensureAuth = () => new Promise((resolve) => {
+    if (window.BZAuth) return resolve(window.BZAuth);
+    if (!hasSessionHint()) return resolve(null);
+    const s = document.createElement('script');
+    s.src = '/assets/auth.js' + ASSET_V;
+    s.onload = () => resolve(window.BZAuth || null);
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  });
+
+  const paintBell = (count) => {
+    const show = count !== null;
+    bellNodes.forEach((b) => { b.hidden = !show; });
+    if (drawerBell) drawerBell.hidden = !show;
+
+    const n = count || 0;
+    const text = n > 9 ? '9+' : String(n);
+    bellDots.forEach((d) => {
+      d.hidden = n === 0;
+      d.textContent = text;
+    });
+    if (drawerBell) {
+      const num = drawerBell.querySelector('.nav-bell-num');
+      if (num) {
+        num.hidden = n === 0;
+        num.textContent = text;
+      }
+    }
+  };
+
+  const bootBell = async () => {
+    const api = await ensureAuth();
+    if (!api) return;
+    await api.ready;
+
+    let refreshTimer = null;
+    const refresh = () => {
+      // 登录状态一次启动会连着触发几次事件，合并成一次请求
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async () => {
+        const st = api.state;
+        if (!st || !st.session || !st.client) {
+          paintBell(null);
+          return;
+        }
+        const { count, error } = await st.client
+          .from('notifications')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', st.session.user.id)
+          .is('read_at', null)
+          .lte('deliver_at', new Date().toISOString());
+        // 表还没建（phase9.sql 没跑）就不显示入口，别给人一个空页面
+        paintBell(error ? null : (count || 0));
+      }, 260);
+    };
+
+    refresh();
+    api.onChange(() => { refresh(); });
+    document.addEventListener('bz:notif', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootBell);
+  } else {
+    bootBell();
+  }
+
   /* ---------- 导航：滚过一屏变毛玻璃 ---------- */
   const nav = document.getElementById('nav');
   if (nav) {

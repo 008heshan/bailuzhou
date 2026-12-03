@@ -52,7 +52,7 @@ const [articles, posts, works] = await Promise.all([
 const staticPages = [
   ['/', '1.0'], ['/about/', '0.8'], ['/history/', '0.8'], ['/members/', '0.8'],
   ['/works/', '0.8'], ['/events/', '0.7'], ['/community/', '0.9'], ['/join/', '0.9'],
-  ['/machines/', '0.7'],
+  ['/machines/', '0.7'], ['/islander/', '0.6'],
   ['/blog/notice-lantern/', '0.5'], ['/blog/notice-recruit/', '0.5'],
   ['/blog/scheme-first/', '0.5'], ['/blog/riverbank-retro/', '0.5'],
   ['/blog/how-we-pick/', '0.5'],

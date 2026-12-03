@@ -162,11 +162,40 @@
       order: { col: 'sort', asc: true },
       fields: [
         { k: 'title', label: '标题', type: 'text', required: true },
-        { k: 'event_date', label: '日期', type: 'text', placeholder: '12.28 或 2026.12.28' },
+        { k: 'event_date', label: '日期文字', type: 'text', placeholder: '12.28 或 2026.12.28' },
+        { k: 'start_at', label: '开始时间', type: 'datetime', help: '填了前台才能加入日历、发活动提醒；不填只显示上面的日期文字。' },
         { k: 'place', label: '地点', type: 'text' },
+        { k: 'capacity', label: '人数上限', type: 'number', help: '0 或留空 = 不限人数；超出上限会自动进候补。' },
         { k: 'description', label: '说明', type: 'textarea', span: 2, rows: 4 },
+        { k: 'recap', label: '活动回顾', type: 'textarea', span: 2, rows: 3, help: '结束后写一两句，会显示在活动下面。' },
         { k: 'sort', label: '排序', type: 'number' },
         { k: 'status', label: '状态', type: 'select', options: OPT_STATUS },
+      ],
+    },
+    {
+      key: 'admin_event_rsvps',
+      label: '活动报名',
+      table: 'admin_event_rsvps',
+      titleField: 'nickname',
+      noCreate: true,
+      noEdit: true,
+      noDelete: true,
+      noStatus: true,
+      pendingStatus: '__none',
+      statusLabels: { going: '已报名', waitlist: '候补', cancelled: '已取消' },
+      desc: '活动页报名的人。正式名额和候补分开看，后台只读。',
+      order: { col: 'created_at', asc: false },
+      rowSub: (r) => [
+        r.event_title,
+        r.event_date,
+        r.status === 'going' ? '已报名' : r.status === 'waitlist' ? '候补' : '已取消',
+      ].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'nickname', label: '成员', type: 'readonly' },
+        { k: 'event_title', label: '活动', type: 'readonly' },
+        { k: 'event_date', label: '日期', type: 'readonly' },
+        { k: 'status', label: '状态', type: 'readonly' },
+        { k: 'created_at', label: '报名时间', type: 'readonly' },
       ],
     },
     {
@@ -603,7 +632,7 @@
     {
       key: 'pages', label: '页面',
       items: [
-        ['members', '成员'], ['works', '成果'], ['events', '活动'],
+        ['members', '成员'], ['works', '成果'], ['events', '活动'], ['admin_event_rsvps', '活动报名'],
         ['history_items', '历史'], ['machines', '机器坐标'], ['election_seats', '群务选举'],
       ],
     },
@@ -1040,7 +1069,7 @@
     const statuses = [...new Set(data.map((r) => r.status).filter(Boolean))];
     const filterHtml = ['all', ...statuses].map((s) =>
       `<button class="list-filter${ui.status === s ? ' is-on' : ''}" type="button" data-status-filter="${esc(s)}">${
-        s === 'all' ? '全部' : esc((STATUS_LABEL[s] || [s])[0])
+        s === 'all' ? '全部' : esc((c.statusLabels && c.statusLabels[s]) || (STATUS_LABEL[s] || [s])[0])
       }</button>`).join('');
     const canApprove = !!APPROVE_STATUS[c.key];
     const toolbar = `<div class="list-tools">
@@ -1732,6 +1761,17 @@
     max_uses: 1,
   };
 
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  /* timestamptz → datetime-local 需要的本地时间字符串 */
+  function dtLocal(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
   function fieldHtml(f, value) {
     const span = f.span === 2 ? ' span2' : '';
     const val = value == null ? '' : value;
@@ -1811,6 +1851,8 @@
       inner = `<input type="number" name="${f.k}" value="${val === '' ? '' : esc(val)}">`;
     } else if (f.type === 'date') {
       inner = `<input type="date" name="${f.k}" value="${esc(String(val).slice(0, 10))}">`;
+    } else if (f.type === 'datetime') {
+      inner = `<input type="datetime-local" name="${f.k}" value="${esc(dtLocal(val))}">`;
     } else {
       inner = `<input type="text" name="${f.k}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}">`;
     }
@@ -1881,6 +1923,8 @@
         payload[f.k] = Number.isNaN(n) ? 0 : n;
       } else if (f.type === 'date') {
         payload[f.k] = input.value || null;
+      } else if (f.type === 'datetime') {
+        payload[f.k] = input.value ? new Date(input.value).toISOString() : null;
       } else {
         const v = input.value.trim();
         payload[f.k] = v === '' ? null : v;
