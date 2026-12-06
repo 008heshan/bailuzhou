@@ -348,12 +348,67 @@
 
   /* ---------- 轻量 REST 读取（不引 CDN SDK，省 100KB） ---------- */
 
+  /* 公开读接口做一层本地缓存：先用上次的数据亮页面，后台再悄悄刷新。
+     只缓存已发布的公开列表，带用户条件的查询一律不走缓存。 */
+  const CACHE_TTL = 5 * 60 * 1000;
+  const CACHE_TABLES = {
+    settings: 1, members: 1, works: 1, events: 1, history_items: 1,
+    machines: 1, election_seats: 1, articles: 1, posts: 1, public_profiles: 1,
+  };
+  const cacheable = (table, query) => {
+    if (!CACHE_TABLES[table]) return false;
+    if (/user_id=|author_id=eq\.|status=eq\.(pending|draft|review)/.test(query)) return false;
+    if ((table === 'posts' || table === 'articles') && query.indexOf('status=eq.published') < 0) return false;
+    return true;
+  };
+  const cacheKey = (table, query) => 'bz:data:' + table + '?' + query;
+  const readCache = (key) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const box = JSON.parse(raw);
+      if (!box || typeof box.t !== 'number' || !('d' in box)) return null;
+      return { data: box.d, fresh: Date.now() - box.t < CACHE_TTL };
+    } catch (e) {
+      return null;
+    }
+  };
+  const writeCache = (key, data) => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data }));
+    } catch (e) {
+      /* 容量满了就放弃缓存，不影响正常渲染 */
+    }
+  };
+
   const api = async (table, query) => {
-    const res = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/' + table + '?' + query, {
-      headers: { apikey: cfg.anonKey, Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(table + ' ' + res.status);
-    return res.json();
+    const url = cfg.url.replace(/\/$/, '') + '/rest/v1/' + table + '?' + query;
+    const key = cacheable(table, query) ? cacheKey(table, query) : '';
+    const hit = key ? readCache(key) : null;
+
+    if (hit && hit.fresh) {
+      fetch(url, {
+        headers: { apikey: cfg.anonKey, Accept: 'application/json' },
+        priority: 'low',
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => { if (data) writeCache(key, data); })
+        .catch(() => {});
+      return hit.data;
+    }
+
+    try {
+      const res = await fetch(url, {
+        headers: { apikey: cfg.anonKey, Accept: 'application/json' },
+      });
+      if (!res.ok) throw new Error(table + ' ' + res.status);
+      const data = await res.json();
+      if (key) writeCache(key, data);
+      return data;
+    } catch (err) {
+      if (hit) return hit.data;
+      throw err;
+    }
   };
 
   /* 只问「有多少条」：HEAD + count=exact，不下载任何行 */

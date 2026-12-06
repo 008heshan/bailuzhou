@@ -731,6 +731,7 @@
       statusbar('文案保存失败');
       return;
     }
+    try { localStorage.removeItem('bz:data:settings?select=key,value'); } catch (err) { /* ignore */ }
     copyValues[group.key] = value;
     setNotice('#copyNotice', '');
     statusbar('文案已保存');

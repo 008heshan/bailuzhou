@@ -21,11 +21,40 @@ window.BAILUZHOU_BACKEND = {
   if (!c.url || !c.anonKey || !window.fetch) return;
   if (location.pathname.indexOf('/admin') === 0) return; // 后台自己会拉，别重复
   if (location.pathname.indexOf('/help') === 0) return;  // 求助站用不到站点文案
-  window.__bzCopyReady = fetch(c.url.replace(/\/$/, '') + '/rest/v1/settings?select=key,value', {
+  var cacheKey = 'bz:data:settings?select=key,value';
+  var readCache = function () {
+    try {
+      var raw = localStorage.getItem(cacheKey);
+      if (!raw) return null;
+      var box = JSON.parse(raw);
+      if (!box || typeof box.t !== 'number' || !('d' in box)) return null;
+      return { data: box.d, fresh: Date.now() - box.t < 5 * 60 * 1000 };
+    } catch (e) {
+      return null;
+    }
+  };
+  var writeCache = function (rows) {
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), d: rows }));
+    } catch (e) {
+      /* 存不下就只走网络 */
+    }
+  };
+
+  var network = fetch(c.url.replace(/\/$/, '') + '/rest/v1/settings?select=key,value', {
     headers: { apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey },
     // 让个道：样式和脚本比这几 KB 文案更要紧，慢网下别抢它们的带宽
     priority: 'low',
   })
     .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (rows) {
+      if (rows) writeCache(rows);
+      return rows;
+    })
     .catch(function () { return null; });
+
+  var hit = readCache();
+  window.__bzCopyReady = hit && hit.fresh
+    ? Promise.resolve(hit.data)
+    : network.then(function (rows) { return rows || (hit ? hit.data : null); });
 })();

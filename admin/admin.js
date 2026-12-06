@@ -2290,6 +2290,9 @@
 
         btn.disabled = false;
         btn.textContent = '保存全部文案';
+        if (!failed) {
+          try { localStorage.removeItem('bz:data:settings?select=key,value'); } catch (err) { /* ignore */ }
+        }
         statusbar(failed
           ? '保存失败：' + (failed.message || '有的字段没填对')
           : '文案已更新，刷新前台看看');
