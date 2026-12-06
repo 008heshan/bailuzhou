@@ -165,7 +165,9 @@
     if (/own-request/.test(s)) return copy('help_labels.err_own', '这是你自己发出的求助，不能认领。');
     if (/not-open/.test(s)) return copy('help_labels.err_not_open', '这条刚被处理过，刷新看看最新状态。');
     if (/forbidden/.test(s)) return copy('help_labels.err_forbidden', '你没有权限做这个操作。');
-    if (/schema cache|help_requests/i.test(s)) return copy('help_labels.err_schema', '求助站还没接上数据库，联系管理员跑一下 supabase/phase10.sql。');
+    if (/PGRST205|42P01|schema cache|Could not find the table|relation .* does not exist/i.test(s)) {
+      return copy('help_labels.err_schema', '求助站还没接上数据库，联系管理员跑一下 supabase/phase10.sql。');
+    }
     if (/row-level security|permission denied/i.test(s)) return copy('help_labels.err_rls', '没有权限，确认账号已经激活。');
     return s || copy('help_labels.err_generic', '操作没成功，稍后再试。');
   };
@@ -655,6 +657,59 @@
         clearSearch();
         if (page.isGuide) { paintFaq(); paintGuideSearch(); }
       }
+    });
+  };
+
+  const bindFaqMotion = () => {
+    const list = $('[data-faq-list]');
+    if (!list) return;
+    $$('[data-faq-list] details').forEach((item) => {
+      if (item.dataset.faqMotion) return;
+      item.dataset.faqMotion = '1';
+      const summary = item.querySelector('summary');
+      const panel = item.querySelector('.faq-a');
+      if (!summary || !panel) return;
+      let busy = false;
+
+      summary.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (busy) return;
+        if (reduce) {
+          item.open = !item.open;
+          return;
+        }
+
+        const opening = !item.open;
+        busy = true;
+        if (opening) {
+          item.open = true;
+          const end = panel.offsetHeight;
+          panel.style.transition = 'none';
+          panel.style.overflow = 'hidden';
+          panel.style.height = '0px';
+          panel.style.opacity = '0';
+          panel.offsetHeight;
+          panel.style.transition = 'height 0.34s var(--ease), opacity 0.26s ease';
+          panel.style.height = end + 'px';
+          panel.style.opacity = '1';
+        } else {
+          const start = panel.offsetHeight;
+          panel.style.transition = 'none';
+          panel.style.overflow = 'hidden';
+          panel.style.height = start + 'px';
+          panel.style.opacity = '1';
+          panel.offsetHeight;
+          panel.style.transition = 'height 0.3s var(--ease), opacity 0.22s ease';
+          panel.style.height = '0px';
+          panel.style.opacity = '0';
+        }
+
+        window.setTimeout(() => {
+          panel.style.cssText = '';
+          if (!opening) item.open = false;
+          busy = false;
+        }, 370);
+      });
     });
   };
 
@@ -1394,6 +1449,7 @@
   /* ---------- 启动 ---------- */
 
   const init = async () => {
+    bindFaqMotion();
     if (window.BZHelpCopy && window.BZHelpCopy.ready) {
       try { await window.BZHelpCopy.ready; } catch (e) { /* 用默认文案 */ }
     }

@@ -1909,10 +1909,11 @@ body.is-hidden .hero-scroll i { animation-play-state: paused; }
 }
 .faq-top { margin-bottom: 36px; }
 .faq-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  align-items: flex-start;
   gap: 0 36px;
 }
+.faq-col { flex: 1 1 0; min-width: 0; }
 .faq-item { border-top: 1px solid var(--line); }
 .faq-item summary {
   position: relative;
@@ -2169,7 +2170,9 @@ body.is-hidden .hero-scroll i { animation-play-state: paused; }
   .flow-step + .flow-step { padding-left: 0; border-left: 0; }
   .flow-num { margin-bottom: 10px; }
   .flow-body p { max-width: 46ch; }
-  .faq-grid { grid-template-columns: 1fr; gap: 0; }
+  .faq-grid { flex-direction: column; gap: 0; }
+  .faq-col { display: contents; }
+  .faq-item { order: var(--i, 0); }
   .ticket-grid { grid-template-columns: 1fr; gap: 32px; }
   .rules-grid { grid-template-columns: 1fr; gap: 44px; }
   .rules-head { position: static; }

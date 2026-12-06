@@ -7,9 +7,9 @@
 <meta name="description" content="白鹭洲求助指南：怎么发出求助、常见问题，以及值守须知。">
 <meta name="theme-color" content="#08090b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%2308090b'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23d8c39a' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/help.css?v=4c94e484">
+<link rel="stylesheet" href="/assets/help.css?v=dbb8e090">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
-<script src="/assets/backend-config.js?v=4c94e484" defer></script>
+<script src="/assets/backend-config.js?v=dbb8e090" defer></script>
 <script>document.documentElement.className += ' js';</script>
 <script>
   window.setTimeout(function () {
@@ -146,30 +146,34 @@
       </div>
 
       <div class="faq-grid" data-faq-list>
-        <details class="faq-item" data-reveal>
-          <summary data-hcopy="help_guide.faq1_q">公开求助和私密工单有什么区别？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq1_a">公开求助会出现在大厅里，所有岛民都能看到并认领；私密工单只有你和运营组能看到，适合账号、权限、举报、纠纷这类不便公开的事。</p></div>
-        </details>
-        <details class="faq-item" data-reveal style="--d:60ms">
-          <summary data-hcopy="help_guide.faq2_q">发出求助后，多久会有人回应？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq2_a">没有固定排班，值守岛民看到就会接，通常当天。把坐标、卡点和你试过什么写清楚，能快很多。</p></div>
-        </details>
-        <details class="faq-item" data-reveal style="--d:120ms">
-          <summary data-hcopy="help_guide.faq3_q">认领之后，怎么联系？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq3_a">认领之后，接单的人能看到你留的联系方式，会主动来找你；你也能在详情里看到是谁接了这单。</p></div>
-        </details>
-        <details class="faq-item" data-reveal style="--d:180ms">
-          <summary data-hcopy="help_guide.faq4_q">问题解决了，需要做什么？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq4_a">发起人或认领人点一下「标记已解决」就好。这条记录会以已解决的状态留在大厅里，别人也能翻到。</p></div>
-        </details>
-        <details class="faq-item" data-reveal>
-          <summary data-hcopy="help_guide.faq5_q">可以修改或撤回求助吗？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq5_a">发出去的内容暂时不支持编辑。问题处理完之前，发起人可以在详情里撤回；写之前想清楚，比事后改更省事。</p></div>
-        </details>
-        <details class="faq-item" data-reveal style="--d:60ms">
-          <summary data-hcopy="help_guide.faq6_q">哪些事建议走私密工单？</summary>
-          <div class="faq-a"><p data-hcopy="help_guide.faq6_a">涉及账号、白名单、权限、举报、玩家纠纷，或者不想公开坐标和材料的委托。走私密工单，不进入公开大厅。</p></div>
-        </details>
+        <div class="faq-col">
+          <details class="faq-item" data-reveal style="--i:0">
+            <summary data-hcopy="help_guide.faq1_q">公开求助和私密工单有什么区别？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq1_a">公开求助会出现在大厅里，所有岛民都能看到并认领；私密工单只有你和运营组能看到，适合账号、权限、举报、纠纷这类不便公开的事。</p></div>
+          </details>
+          <details class="faq-item" data-reveal style="--i:2;--d:120ms">
+            <summary data-hcopy="help_guide.faq3_q">认领之后，怎么联系？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq3_a">认领之后，接单的人能看到你留的联系方式，会主动来找你；你也能在详情里看到是谁接了这单。</p></div>
+          </details>
+          <details class="faq-item" data-reveal style="--i:4">
+            <summary data-hcopy="help_guide.faq5_q">可以修改或撤回求助吗？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq5_a">发出去的内容暂时不支持编辑。问题处理完之前，发起人可以在详情里撤回；写之前想清楚，比事后改更省事。</p></div>
+          </details>
+        </div>
+        <div class="faq-col">
+          <details class="faq-item" data-reveal style="--i:1;--d:60ms">
+            <summary data-hcopy="help_guide.faq2_q">发出求助后，多久会有人回应？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq2_a">没有固定排班，值守岛民看到就会接，通常当天。把坐标、卡点和你试过什么写清楚，能快很多。</p></div>
+          </details>
+          <details class="faq-item" data-reveal style="--i:3;--d:180ms">
+            <summary data-hcopy="help_guide.faq4_q">问题解决了，需要做什么？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq4_a">发起人或认领人点一下「标记已解决」就好。这条记录会以已解决的状态留在大厅里，别人也能翻到。</p></div>
+          </details>
+          <details class="faq-item" data-reveal style="--i:5;--d:60ms">
+            <summary data-hcopy="help_guide.faq6_q">哪些事建议走私密工单？</summary>
+            <div class="faq-a"><p data-hcopy="help_guide.faq6_a">涉及账号、白名单、权限、举报、玩家纠纷，或者不想公开坐标和材料的委托。走私密工单，不进入公开大厅。</p></div>
+          </details>
+        </div>
       </div>
       <p class="faq-empty" data-faq-empty hidden data-hcopy="help_guide.faq_empty">没有找到相关的问答。换个关键词，或者去大厅把问题发出来。</p>
     </div>
@@ -232,8 +236,8 @@
 
 <div class="htoast" id="hToast" role="status" aria-live="polite" hidden></div>
 
-<script src="/assets/auth.js?v=4c94e484" defer></script>
-<script src="/assets/help-copy.js?v=4c94e484" defer></script>
-<script src="/assets/help.js?v=4c94e484" defer></script>
+<script src="/assets/auth.js?v=dbb8e090" defer></script>
+<script src="/assets/help-copy.js?v=dbb8e090" defer></script>
+<script src="/assets/help.js?v=dbb8e090" defer></script>
 </body>
 </html>

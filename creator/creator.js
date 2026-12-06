@@ -42,27 +42,9 @@
 
     viewer.globalLight.intensity = 3.8;
     viewer.cameraLight.intensity = 0.85;
-
-    /* 不再整圈自转：整圈转到侧面时人物只剩一条，观感像被切掉。
-       改成左右轻摆，始终能看清正脸；用户拖动后交还控制权。 */
-    let swayRaf = 0;
-    if (!reduce && viewer.playerObject) {
-      const startSway = () => {
-        let phase = 0;
-        let last = performance.now();
-        const tick = (now) => {
-          const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-          last = now;
-          if (!document.hidden) {
-            phase += dt * 0.55;
-            viewer.playerObject.rotation.y = Math.sin(phase) * 0.32;
-          }
-          swayRaf = requestAnimationFrame(tick);
-        };
-        swayRaf = requestAnimationFrame(tick);
-      };
-      window.setTimeout(startSway, 4200);
-      viewer.controls.addEventListener('start', () => cancelAnimationFrame(swayRaf));
+    viewer.autoRotateSpeed = 0.32;
+    if (!reduce) {
+      window.setTimeout(() => { viewer.autoRotate = true; }, 4200);
     }
     viewer.controls.enableZoom = false;
     viewer.controls.enablePan = false;
