@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>和小善 · 白鹭洲</title>
+<meta name="description" content="白鹭洲的一间私人房间。">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#06080b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%2306080b'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23e2c795' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/creator/creator.css?v=e5a6f9be">
+<script>document.documentElement.className += ' js';</script>
+</head>
+<body class="creator-page">
+
+<div class="scene" aria-hidden="true">
+  <div class="scene-glow"></div>
+
+  <div class="memories">
+    <figure class="memory m1">
+      <img src="/creator/memory-1.jpg" alt="" loading="eager" decoding="async">
+      <figcaption>河岸 · 蓝调</figcaption>
+    </figure>
+    <figure class="memory m2">
+      <img src="/creator/memory-2.jpg" alt="" loading="eager" decoding="async">
+      <figcaption>灯会 · 夜航</figcaption>
+    </figure>
+    <figure class="memory m3">
+      <img src="/creator/memory-3.jpg" alt="" loading="eager" decoding="async">
+      <figcaption>车站 · 花见</figcaption>
+    </figure>
+    <figure class="memory m4">
+      <img src="/creator/memory-4.jpg" alt="" loading="eager" decoding="async">
+      <figcaption>房间 · 雨声</figcaption>
+    </figure>
+  </div>
+
+  <span class="c-side c-side-l">白鹭洲 · 点石成金</span>
+  <span class="c-side c-side-r">灯留给下一个人</span>
+  <div class="scene-vignette"></div>
+  <canvas class="scene-dust" id="dustCanvas" aria-hidden="true"></canvas>
+</div>
+
+<header class="c-top">
+  <a class="c-back" href="/"><span aria-hidden="true">←</span> 回到白鹭洲</a>
+  <span class="c-sign">SECRET ROOM / 001</span>
+</header>
+
+<main class="c-main">
+  <p class="c-kicker" data-reveal style="--d:0ms">CREATOR</p>
+  <h1 class="c-name" data-reveal style="--d:80ms">和小善</h1>
+  <p class="c-sub" data-reveal style="--d:160ms">HeShan001 · 善镇镇长</p>
+
+  <div class="stage" id="skinStage" data-reveal style="--d:240ms">
+    <div class="stage-halo" aria-hidden="true"></div>
+    <div class="stage-ring stage-ring-2" aria-hidden="true"></div>
+    <div class="stage-ring" aria-hidden="true"></div>
+    <div class="stage-floor" aria-hidden="true"></div>
+    <canvas id="skinCanvas" width="360" height="500" aria-label="和小善的 3D 皮肤，可拖动旋转"></canvas>
+    <span class="stage-tag" aria-hidden="true">THE CREATOR</span>
+  </div>
+
+  <section class="lyrics" data-reveal style="--d:320ms" aria-label="《我想（正式版）》歌词">
+    <div class="lyrics-head"><span>LYRICS</span><i aria-hidden="true"></i></div>
+    <div class="lyrics-window" id="lyricsWindow">
+      <div class="lyrics-track" id="lyricsTrack">
+        <p class="lyric-line is-active">前奏</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="c-bottom">
+  <div class="player-bar" data-reveal style="--d:380ms">
+    <button class="vinyl" id="vinylBtn" type="button" aria-label="播放《我想（正式版）》" aria-pressed="false">
+      <span class="vinyl-disc" aria-hidden="true">
+        <span class="vinyl-grooves"></span>
+        <img src="/creator/cover.jpg" alt="">
+        <span class="vinyl-hole"></span>
+      </span>
+      <span class="vinyl-play" aria-hidden="true">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </span>
+    </button>
+    <div class="track">
+      <span class="track-kicker">NOW PLAYING</span>
+      <b>我想（正式版）</b>
+      <i>法老 / 泠风</i>
+      <span class="track-progress" aria-hidden="true"><i id="trackProgress"></i></span>
+    </div>
+    <div class="track-time"><span id="trackTime">00:00</span><span id="trackDur">04:14</span></div>
+  </div>
+  <p class="c-hint" id="playerHint">自动播放 · 轻触唱片可以暂停 · 拖动皮肤可以转身</p>
+  <p class="player-fallback" id="playerFallback" hidden>音乐没加载出来，<a href="https://music.163.com/#/song?id=444323757" target="_blank" rel="noopener noreferrer">去网易云听</a></p>
+  <audio id="song" preload="auto" loop playsinline hidden src="https://music.163.com/song/media/outer/url?id=444323757.mp3"></audio>
+</footer>
+
+<script src="/assets/skinview3d.bundle.js?v=e5a6f9be" defer></script>
+<script src="/creator/lyrics.js?v=e5a6f9be" defer></script>
+<script src="/creator/creator.js?v=e5a6f9be" defer></script>
+</body>
+</html>

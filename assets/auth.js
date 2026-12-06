@@ -22,7 +22,8 @@
     return;
   }
 
-  const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  // SDK 放本地：公共 CDN 在部分网络下会超时，登录会直接卡住
+  const SDK = '/assets/supabase-js.min.js?v=2.120.0';
 
   let clientPromise = null;
   let authBound = false;

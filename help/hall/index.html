@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>求助大厅 · 白鹭洲求助站</title>
+<meta name="description" content="白鹭洲求助大厅：公开求助按时间排列，岛民看到能帮的就接。">
+<meta name="theme-color" content="#08090b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%2308090b'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23d8c39a' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/help.css?v=e5a6f9be">
+<link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
+<script src="/assets/backend-config.js?v=e5a6f9be" defer></script>
+<script>document.documentElement.className += ' js';</script>
+<script>
+  window.setTimeout(function () {
+    if (document.documentElement.dataset.reveal === 'on') return;
+    var els = document.querySelectorAll('[data-reveal]');
+    for (var i = 0; i < els.length; i += 1) els[i].classList.add('is-in');
+  }, 2500);
+</script>
+<meta property="og:site_name" content="白鹭洲">
+<meta property="og:type" content="website">
+<meta property="og:title" content="求助大厅 · 白鹭洲求助站">
+<meta property="og:description" content="公开求助按时间排列，岛民看到能帮的就接。">
+<meta property="og:url" content="https://bailuzhou.top/help/hall/">
+<meta property="og:image" content="https://bailuzhou.top/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://bailuzhou.top/help/hall/">
+</head>
+<body class="hs page-inner page-hall">
+
+<a class="skip-link" href="#hall">跳到求助大厅</a>
+
+<header class="hnav" id="hnav">
+  <div class="hnav-in">
+    <a class="hbrand" href="/help/" aria-label="求助站首页">
+      <span class="hmark">
+        <svg width="15" height="15" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="currentColor" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="hbrand-word">白鹭洲</span>
+      <span class="hbrand-cut" aria-hidden="true"></span>
+      <span class="hbrand-sub">求助站</span>
+    </a>
+
+    <nav class="hnav-links" aria-label="求助站导航">
+      <a href="/help/hall/" data-nav="hall">求助大厅</a>
+      <a href="/help/guide/" data-nav="guide">求助指南</a>
+      <a href="/help/ticket/" data-nav="ticket">私密工单</a>
+    </nav>
+
+    <div class="hfunc">
+      <div class="hsearch" data-search-shell>
+        <form class="hsearch-form" id="globalSearch" role="search" action="/help/hall/" method="get">
+          <input id="globalSearchInput" type="search" autocomplete="off" name="q" placeholder="搜索求助" aria-label="搜索求助">
+          <button class="hsearch-clear" type="button" data-global-search-clear aria-label="清除搜索" hidden>×</button>
+        </form>
+        <button class="hsearch-toggle" type="button" data-search-toggle aria-label="打开搜索" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M16.5 16.5L21 21" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <span class="hfunc-div" aria-hidden="true"></span>
+      <a class="haccount" data-account href="/account/">
+        <span class="haccount-dot" data-account-dot aria-hidden="true"></span>
+        <span data-account-label>登录</span>
+      </a>
+      <button class="hcta" type="button" data-open-publish>发出求助</button>
+      <span class="hfunc-div hfunc-div-home" aria-hidden="true"></span>
+      <a class="hhome" href="/" aria-label="返回白鹭洲主站" title="返回白鹭洲主站">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V20h-5v-6H9v6H4V10.5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>主站</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="page-main">
+  <nav class="page-tabs" aria-label="求助站页面">
+    <div class="wrap page-tabs-in">
+      <a href="/help/hall/" data-nav="hall">求助大厅</a>
+      <a href="/help/guide/" data-nav="guide">求助指南</a>
+      <a href="/help/ticket/" data-nav="ticket">私密工单</a>
+      <a href="/help/">开幕</a>
+    </div>
+  </nav>
+
+  <section class="section hall is-page" id="hall">
+    <div class="wrap">
+      <div class="page-head hall-head" data-reveal>
+        <div class="hall-head-copy">
+          <span class="sec-kicker" data-hcopy="help_hall.kicker">01 / THE HALL</span>
+          <h1 data-hcopy="help_hall.title">求助大厅</h1>
+          <p data-hcopy="help_hall.intro">公开求助都按时间排在这里。<br>不用报名，看到能帮的就接。</p>
+        </div>
+        <button class="hbtn is-gold hall-publish" type="button" data-open-publish>
+          <span data-hcopy="help_hall.publish">发出求助</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="hall-bar" data-reveal style="--d:60ms">
+        <div class="hseg" role="tablist" aria-label="按状态筛选">
+          <button class="is-on" type="button" role="tab" aria-selected="true" data-status="all"><span data-hcopy="help_labels.status_all">全部</span></button>
+          <button type="button" role="tab" aria-selected="false" data-status="open"><span data-hcopy="help_labels.status_open">等待认领</span><i data-status-count="open"></i></button>
+          <button type="button" role="tab" aria-selected="false" data-status="claimed"><span data-hcopy="help_labels.status_claimed">处理中</span><i data-status-count="claimed"></i></button>
+          <button type="button" role="tab" aria-selected="false" data-status="solved"><span data-hcopy="help_labels.status_solved">已解决</span></button>
+        </div>
+        <div class="hall-filter-right">
+          <div class="hcats" aria-label="按类型筛选">
+            <button class="is-on" type="button" data-cat="all" data-hcopy="help_labels.cat_all">不限</button>
+            <button type="button" data-cat="build" data-hcopy="help_labels.cat_build">建筑</button>
+            <button type="button" data-cat="tech" data-hcopy="help_labels.cat_tech">生电</button>
+            <button type="button" data-cat="mod" data-hcopy="help_labels.cat_mod">模组</button>
+            <button type="button" data-cat="supply" data-hcopy="help_labels.cat_supply">备货</button>
+            <button type="button" data-cat="other" data-hcopy="help_labels.cat_other">其他</button>
+          </div>
+          <span class="hall-count"><b data-stat="all" class="is-placeholder">—</b> <span data-hcopy="help_labels.unit_signal">条信号</span></span>
+        </div>
+      </div>
+
+      <div class="search-state" data-search-state hidden>
+        <span><span data-hcopy="help_labels.search_prefix">搜索「</span><b data-search-q></b><span data-hcopy="help_labels.search_suffix">」</span></span>
+        <span><b data-search-count>0</b> <span data-hcopy="help_labels.unit_help">条求助</span></span>
+        <a class="search-guide" data-search-guide href="/help/guide/" data-hcopy="help_hall.search_guide_link">去求助指南里搜 →</a>
+        <button type="button" data-search-clear data-hcopy="help_labels.clear">清除</button>
+      </div>
+
+      <noscript>
+        <style>.hr-skel { display: none; }</style>
+        <p class="hall-noscript">求助大厅需要开启 JavaScript 才能读取最新求助。</p>
+      </noscript>
+
+      <div class="hr-list" id="hrList" aria-live="polite">
+        <div class="hr-skel" aria-hidden="true">
+          <span class="sk-line sm"></span>
+          <span class="sk-line lg"></span>
+          <span class="sk-line"></span>
+          <div class="sk-foot"><span class="sk-pill"></span><span class="sk-pill"></span><span class="sk-pill"></span></div>
+        </div>
+        <div class="hr-skel" aria-hidden="true">
+          <span class="sk-line sm"></span>
+          <span class="sk-line md"></span>
+          <span class="sk-line"></span>
+          <div class="sk-foot"><span class="sk-pill"></span><span class="sk-pill"></span><span class="sk-pill"></span></div>
+        </div>
+      </div>
+
+      <div class="hall-empty" id="hallEmpty" hidden>
+        <div class="empty-signal" aria-hidden="true">
+          <i></i><i></i><i></i><span></span>
+        </div>
+        <h3 data-empty-title data-hcopy="help_labels.empty_quiet_title">此刻，海边很安静</h3>
+        <p data-empty-text data-hcopy="help_labels.empty_quiet_text">还没有人发出求助。如果你正卡在什么地方，可以成为第一个留下信号的人。</p>
+        <div class="hall-empty-actions">
+          <button class="hbtn is-ghost" type="button" data-reset-filter data-hcopy="help_labels.empty_filter_reset" hidden>清除筛选</button>
+        </div>
+      </div>
+
+      <div class="hall-foot" data-reveal>
+        <p><span class="foot-dot" aria-hidden="true"></span><span data-hcopy="help_hall.foot_note">求助会公开显示；联系方式只给认领的人。</span></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="hfoot">
+  <div class="wrap hfoot-in">
+    <div class="hfoot-brand">
+      <span class="hfoot-mark">
+        <svg width="13" height="13" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="currentColor" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <b>白鹭洲 · 求助站</b>
+    </div>
+    <span class="hfoot-note">灯火不熄 · 24H 岛民值守</span>
+    <div class="hfoot-right">
+      <a href="/">返回主站 ↗</a>
+      <span>© <span id="year">2026</span></span>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= 发布求助 ================= -->
+<div class="hmodal" id="publishModal" hidden>
+  <div class="hmodal-backdrop" data-close></div>
+  <div class="hmodal-card" role="dialog" aria-modal="true" aria-labelledby="pubTitle">
+    <div class="hmodal-head">
+      <div>
+        <span class="hmodal-kicker" data-hcopy="help_hall.pub_kicker">NEW SIGNAL</span>
+        <h2 id="pubTitle" data-hcopy="help_hall.pub_title">发出求助</h2>
+      </div>
+      <button class="hmodal-x" type="button" data-close aria-label="关闭">×</button>
+    </div>
+
+    <form id="helpForm" novalidate>
+      <label class="hf">
+        <span><span data-hcopy="help_hall.label_title">标题</span> <i data-hcopy="help_hall.hint_title">一句话说清卡在哪</i></span>
+        <input name="title" type="text" maxlength="60" required placeholder="例：河岸的拱桥总是对不齐，想找人看看" data-hcopy-ph="help_hall.ph_title">
+      </label>
+
+      <div class="hf">
+        <span data-hcopy="help_hall.label_category">类型</span>
+        <div class="hpick" data-pick="category" role="group" aria-label="求助类型">
+          <button type="button" class="is-on" data-value="build" data-hcopy="help_labels.cat_build">建筑</button>
+          <button type="button" data-value="tech" data-hcopy="help_labels.cat_tech">生电</button>
+          <button type="button" data-value="mod" data-hcopy="help_labels.cat_mod">模组</button>
+          <button type="button" data-value="supply" data-hcopy="help_labels.cat_supply">备货</button>
+          <button type="button" data-value="other" data-hcopy="help_labels.cat_other">其他</button>
+        </div>
+      </div>
+
+      <div class="hf-row">
+        <div class="hf">
+          <span data-hcopy="help_hall.label_urgency">紧急程度</span>
+          <div class="hpick" data-pick="urgency" role="group" aria-label="紧急程度">
+            <button type="button" data-value="low" data-hcopy="help_labels.urg_low">不急</button>
+            <button type="button" class="is-on" data-value="normal" data-hcopy="help_labels.urg_normal">正常</button>
+            <button type="button" data-value="high" data-hcopy="help_labels.urg_high">急</button>
+          </div>
+        </div>
+        <label class="hf">
+          <span><span data-hcopy="help_hall.label_reward">悬赏</span> <i data-hcopy="help_hall.hint_reward">可选</i></span>
+          <input name="reward" type="text" maxlength="60" placeholder="例：一组砂岩 / 请喝一杯" data-hcopy-ph="help_hall.ph_reward">
+        </label>
+      </div>
+
+      <label class="hf">
+        <span data-hcopy="help_hall.label_body">详细说明</span>
+        <textarea name="body" rows="5" maxlength="2000" required placeholder="卡在哪、想做成什么样、你已经试过什么。可以分几行写。" data-hcopy-ph="help_hall.ph_body"></textarea>
+      </label>
+
+      <div class="hf-row">
+        <label class="hf">
+          <span><span data-hcopy="help_hall.label_location">位置</span> <i data-hcopy="help_hall.hint_location">可选</i></span>
+          <input name="location" type="text" maxlength="80" placeholder="主世界 120, 64, -230" data-hcopy-ph="help_hall.ph_location">
+        </label>
+        <label class="hf">
+          <span><span data-hcopy="help_hall.label_contact">联系方式</span> <i data-hcopy="help_hall.hint_contact">可选</i></span>
+          <input name="contact" type="text" maxlength="120" placeholder="QQ / 游戏 ID" data-hcopy-ph="help_hall.ph_contact">
+        </label>
+      </div>
+
+      <p class="hf-hint" data-hcopy="help_hall.contact_note">联系方式只在认领之后给认领人看，不会出现在公开列表里。</p>
+      <p class="hf-msg" id="formMsg" hidden></p>
+
+      <div class="hmodal-actions">
+        <button class="hbtn is-quiet" type="button" data-close data-hcopy="help_hall.cancel">取消</button>
+        <button class="hbtn is-gold" type="submit" id="pubSubmit" data-hcopy="help_hall.submit">发出信号</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 求助详情 ================= -->
+<div class="hmodal" id="detailModal" hidden>
+  <div class="hmodal-backdrop" data-close></div>
+  <div class="hmodal-card is-detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="hmodal-head">
+      <div>
+        <span class="hmodal-kicker" data-d-kicker>SIGNAL DETAIL</span>
+        <h2 id="detailTitle" data-d-title data-hcopy="help_hall.detail_title">求助详情</h2>
+      </div>
+      <button class="hmodal-x" type="button" data-close aria-label="关闭">×</button>
+    </div>
+
+    <div class="detail-tags" data-d-tags></div>
+    <p class="detail-body" data-d-body></p>
+    <dl class="detail-meta" data-d-meta></dl>
+    <div class="detail-contact" data-d-contact hidden></div>
+    <p class="detail-msg" data-d-msg hidden></p>
+
+    <div class="hmodal-actions" data-d-actions></div>
+  </div>
+</div>
+
+<div class="htoast" id="hToast" role="status" aria-live="polite" hidden></div>
+
+<script src="/assets/auth.js?v=e5a6f9be" defer></script>
+<script src="/assets/help-copy.js?v=e5a6f9be" defer></script>
+<script src="/assets/help.js?v=e5a6f9be" defer></script>
+</body>
+</html>

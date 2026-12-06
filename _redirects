@@ -3,3 +3,6 @@
 # 不带 #articles 片段：片段的兼容性因托管商而异，落地后点一下「文章」即可
 /blog      /community/  301
 /blog/     /community/  301
+
+# 创作者彩蛋：直接输入 /creator 进入，不挂导航
+/creator   /creator/   301

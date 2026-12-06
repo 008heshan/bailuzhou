@@ -4771,3 +4771,323 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .islander-badge, .rail-btn { transition: none; }
 }
 
+
+/* ---------- 14 副站入口：求助站 ---------- */
+.bridge { padding: 10px 0 clamp(66px, 8vw, 112px); }
+.bridge-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  align-items: center;
+  gap: 30px;
+  overflow: hidden;
+  padding: clamp(32px, 4.6vw, 62px) clamp(26px, 4.6vw, 66px);
+  border-radius: 26px;
+  border: 1px solid rgba(201, 166, 107, 0.14);
+  background:
+    radial-gradient(620px 360px at 78% 46%, rgba(201, 166, 107, 0.1), transparent 64%),
+    radial-gradient(460px 300px at 6% 0%, rgba(108, 126, 154, 0.08), transparent 60%),
+    linear-gradient(155deg, #0c0f13, #07080a 72%);
+  box-shadow:
+    0 2px 4px rgba(10, 12, 16, 0.12),
+    0 34px 80px -34px rgba(10, 12, 16, 0.55);
+  color: #ebe6dc;
+  transition: transform 0.5s var(--ease-out), border-color 0.4s ease, box-shadow 0.4s ease;
+}
+.bridge-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+}
+.bridge-copy { position: relative; z-index: 2; }
+.bridge-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  color: #c9a66b;
+}
+.bridge-kicker i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c9a66b;
+  box-shadow: 0 0 0 4px rgba(201, 166, 107, 0.1);
+}
+.bridge-card h2 {
+  margin: 20px 0 14px;
+  font-family: var(--serif);
+  font-size: clamp(44px, 5.4vw, 72px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: #ebe6dc;
+}
+.bridge-card p {
+  max-width: 42ch;
+  font-size: 13.5px;
+  line-height: 1.95;
+  color: #918b80;
+}
+.bridge-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(201, 166, 107, 0.22);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: #e2c795;
+  transition: gap 0.35s var(--ease-out), border-color 0.35s ease;
+}
+.bridge-go svg { transition: transform 0.35s var(--ease-out); }
+.bridge-art {
+  position: relative;
+  justify-self: center;
+  width: min(320px, 100%);
+  aspect-ratio: 1;
+}
+.bridge-halo {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(201, 166, 107, 0.13), transparent 62%);
+}
+.bridge-ring {
+  position: absolute;
+  border-radius: 50%;
+}
+.bridge-ring-1 { inset: 0; border: 1px solid rgba(235, 230, 220, 0.09); }
+.bridge-ring-2 { inset: 13%; border: 1px solid rgba(235, 230, 220, 0.06); }
+.bridge-ring-3 {
+  inset: 29%;
+  border: 1px dashed rgba(201, 166, 107, 0.17);
+  animation: bridge-spin 70s linear infinite;
+}
+.bridge-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 206deg,
+    transparent 0deg,
+    rgba(201, 166, 107, 0.17) 18deg,
+    rgba(201, 166, 107, 0.03) 58deg,
+    transparent 84deg,
+    transparent 360deg
+  );
+  animation: bridge-spin 20s linear infinite;
+}
+.bridge-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #e2c795;
+  background: radial-gradient(circle at 38% 30%, #1a1e25, #0a0c0f 74%);
+  border: 1px solid rgba(201, 166, 107, 0.36);
+  box-shadow:
+    0 0 0 8px rgba(201, 166, 107, 0.035),
+    0 0 46px rgba(201, 166, 107, 0.18);
+}
+.bridge-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -4%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.22em;
+  color: #5e5a53;
+  white-space: nowrap;
+}
+@keyframes bridge-spin { to { transform: rotate(360deg); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .bridge-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(201, 166, 107, 0.3);
+    box-shadow:
+      0 2px 4px rgba(10, 12, 16, 0.14),
+      0 48px 100px -38px rgba(10, 12, 16, 0.7);
+  }
+  .bridge-card:hover .bridge-go { gap: 16px; border-color: rgba(201, 166, 107, 0.5); }
+  .bridge-card:hover .bridge-go svg { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bridge-ring-3, .bridge-beam { animation: none; }
+}
+
+
+@media (max-width: 860px) {
+  .bridge-card { grid-template-columns: 1fr; }
+  .bridge-art {
+    position: absolute;
+    right: -14%;
+    top: 50%;
+    width: 300px;
+    transform: translateY(-50%);
+    opacity: 0.34;
+    pointer-events: none;
+  }
+  .bridge-copy { position: relative; z-index: 1; }
+}
+@media (max-width: 680px) {
+  .bridge { padding: 6px 0 64px; }
+  .bridge-card { padding: 30px 22px; border-radius: 20px; }
+  .bridge-art { right: -24%; width: 240px; opacity: 0.28; }
+  .bridge-tag { display: none; }
+  .bridge-card h2 { font-size: 44px; }
+  .bridge-card p { font-size: 13px; }
+}
+
+
+/* ============================================================
+   副站入口 · 通栏夜幕
+   从悬浮黑卡改为贯穿页面的夜色章节，上下用纸色渐隐衔接
+   ============================================================ */
+.bridge {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background:
+    radial-gradient(760px 440px at 78% 44%, rgba(201, 166, 107, 0.1), transparent 64%),
+    radial-gradient(540px 340px at 4% 0%, rgba(108, 126, 154, 0.075), transparent 60%),
+    #07080a;
+}
+.bridge::before,
+.bridge::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(44px, 7vw, 90px);
+  z-index: 0;
+  pointer-events: none;
+}
+.bridge::before {
+  top: 0;
+  background: linear-gradient(180deg, var(--paper), rgba(246, 247, 249, 0));
+}
+.bridge::after {
+  bottom: 0;
+  background: linear-gradient(0deg, var(--paper), rgba(246, 247, 249, 0));
+}
+
+.bridge-card {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  padding: clamp(108px, 11vw, 150px) 0 clamp(92px, 9vw, 122px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #ebe6dc;
+  transform: none;
+  overflow: visible;
+  transition: none;
+}
+.bridge-card::after {
+  border-radius: 0;
+  opacity: 0.028;
+}
+.bridge-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  align-items: center;
+  gap: 30px;
+}
+
+.bridge-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+}
+.bridge-card p {
+  font-size: 14px;
+  line-height: 1.95;
+  color: #a39d92;
+}
+.bridge-go { font-size: 13px; }
+.bridge-halo {
+  transition: transform 0.7s var(--ease-out), opacity 0.7s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bridge-card:hover {
+    transform: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .bridge-card:hover .bridge-halo {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 860px) {
+  .bridge-card { padding: 96px 0 82px; }
+  .bridge-inner { grid-template-columns: 1fr; }
+  .bridge-art {
+    position: absolute;
+    right: -14%;
+    top: 50%;
+    width: 300px;
+    transform: translateY(-50%);
+    opacity: 0.34;
+    pointer-events: none;
+  }
+  .bridge-copy { position: relative; z-index: 1; }
+}
+@media (max-width: 680px) {
+  .bridge { padding: 0; }
+  .bridge-card { padding: 84px 0 70px; border-radius: 0; }
+  .bridge-art { right: -24%; width: 240px; opacity: 0.28; }
+  .bridge-tag { display: none; }
+  .bridge-card h2 { font-size: 44px; }
+  .bridge-card p { font-size: 13.5px; }
+  .bridge-go { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bridge-card, .bridge-halo { transition: none; }
+}
+
+
+/* ---------- 副站入口：轻量导航项 ---------- */
+.nav-links a.nav-station {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.nav-station-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c9a66b;
+  box-shadow: 0 0 0 3px rgba(201, 166, 107, 0.12);
+  transition: box-shadow 0.3s ease;
+}
+.nav-links a.nav-station:hover { color: var(--ink); }
+.nav-links a.nav-station:hover .nav-station-dot {
+  box-shadow: 0 0 0 4px rgba(201, 166, 107, 0.16);
+}
+

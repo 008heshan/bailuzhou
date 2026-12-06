@@ -182,6 +182,7 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.8; }
   cursor: pointer;
 }
 .btn-ghost:hover { background: #fff; }
+.btn-ghost.wide { width: 100%; margin-top: 6px; }
 
 /* ---------- 后台骨架 ---------- */
 
@@ -291,6 +292,23 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.8; }
   letter-spacing: 0.03em;
 }
 .topbar .sub { font-size: 12px; color: var(--faint); margin-top: 4px; }
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topbar-actions .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+@media (max-width: 680px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar-actions { width: 100%; justify-content: flex-start; }
+}
 
 .view { max-width: 960px; }
 

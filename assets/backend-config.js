@@ -20,6 +20,7 @@ window.BAILUZHOU_BACKEND = {
   var c = window.BAILUZHOU_BACKEND;
   if (!c.url || !c.anonKey || !window.fetch) return;
   if (location.pathname.indexOf('/admin') === 0) return; // 后台自己会拉，别重复
+  if (location.pathname.indexOf('/help') === 0) return;  // 求助站用不到站点文案
   window.__bzCopyReady = fetch(c.url.replace(/\/$/, '') + '/rest/v1/settings?select=key,value', {
     headers: { apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey },
     // 让个道：样式和脚本比这几 KB 文案更要紧，慢网下别抢它们的带宽

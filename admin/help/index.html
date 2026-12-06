@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>求助站后台 · 白鹭洲</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/admin/admin.css?v=e5a6f9be">
+<link rel="stylesheet" href="/admin/help/help-admin.css?v=e5a6f9be">
+</head>
+<body class="help-admin">
+
+<div id="boot" class="boot">正在检查登录状态…</div>
+
+<section id="setup" class="centered" hidden>
+  <div class="card narrow">
+    <div class="card-brand">白鹭洲 <span>求助站后台</span></div>
+    <h1>还没连上数据库</h1>
+    <p class="muted">打开 <code>/assets/backend-config.js</code>，把 Supabase 项目的地址和 anon key 填进去，保存后刷新这一页。</p>
+    <pre class="code">window.BAILUZHOU_BACKEND = {
+  url: "https://xxxx.supabase.co",
+  anonKey: "eyJhbGciOi..."
+};</pre>
+    <p class="muted small">这两个值在 Supabase 项目里点 <b>Settings → API</b> 就能看到。anon key 是公开密钥，放在前端是安全的。</p>
+  </div>
+</section>
+
+<section id="login" class="centered" hidden>
+  <form id="loginForm" class="card narrow">
+    <div class="card-brand">白鹭洲 <span>求助站后台</span></div>
+    <h1>登录</h1>
+    <label class="field">
+      <span>邮箱</span>
+      <input id="email" type="email" autocomplete="username" required placeholder="you@example.com">
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input id="pwd" type="password" autocomplete="current-password" required placeholder="••••••••">
+    </label>
+    <p id="loginMsg" class="msg" hidden></p>
+    <button id="loginBtn" class="btn-primary wide" type="submit">进入后台</button>
+    <p class="hint"><a href="/admin/">← 主站后台</a></p>
+  </form>
+</section>
+
+<section id="denied" class="centered" hidden>
+  <div class="card narrow">
+    <div class="card-brand">白鹭洲 <span>求助站后台</span></div>
+    <h1>这个账号没有后台权限</h1>
+    <p class="muted">你已经登录了，但不在管理员名单里。把下面这行交给维护的人，让他加进 <code>admins</code> 表：</p>
+    <pre id="uidBox" class="code"></pre>
+    <button id="logoutDenied" class="btn-ghost wide" type="button">换个账号</button>
+    <p class="hint"><a href="/admin/">← 返回主站后台</a></p>
+  </div>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="side-brand">白鹭洲<small>求助站后台</small></div>
+    <nav class="side-nav" id="sideNav">
+      <button type="button" data-tab="help" class="is-on">求助大厅 <em id="countHelp">0</em></button>
+      <button type="button" data-tab="tickets">私密工单 <em id="countTickets">0</em></button>
+      <button type="button" data-tab="copy">文案</button>
+    </nav>
+    <div class="side-foot">
+      <a href="/help/" target="_blank" rel="noopener">打开求助站 ↗</a>
+      <button id="logout" class="link" type="button">退出</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">求助大厅</h1>
+        <p id="viewSub" class="sub">公开求助 · 认领与状态流转</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn-ghost" href="/admin/">← 主站后台</a>
+        <button id="refreshBtn" class="btn-ghost" type="button">刷新</button>
+      </div>
+    </header>
+
+    <section id="viewHelp" class="view">
+      <div class="list-tools">
+        <input id="helpSearch" class="list-search" type="search" placeholder="搜索标题 / 作者" autocomplete="off">
+        <div class="list-filter-row" id="helpFilters">
+          <button class="list-filter is-on" data-hstatus="all" type="button">全部</button>
+          <button class="list-filter" data-hstatus="open" type="button">等待认领</button>
+          <button class="list-filter" data-hstatus="claimed" type="button">处理中</button>
+          <button class="list-filter" data-hstatus="solved" type="button">已解决</button>
+          <button class="list-filter" data-hstatus="closed" type="button">已取消</button>
+        </div>
+      </div>
+      <p id="helpNotice" class="notice" hidden></p>
+      <div id="helpList" class="hlist"></div>
+      <div id="helpEmpty" class="list-empty" hidden>还没有求助。</div>
+    </section>
+
+    <section id="viewTickets" class="view" hidden>
+      <div class="list-tools">
+        <input id="ticketSearch" class="list-search" type="search" placeholder="搜索标题 / 昵称 / 工单号" autocomplete="off">
+        <div class="list-filter-row" id="ticketFilters">
+          <button class="list-filter is-on" data-tstatus="all" type="button">全部</button>
+          <button class="list-filter" data-tstatus="open" type="button">待处理</button>
+          <button class="list-filter" data-tstatus="doing" type="button">处理中</button>
+          <button class="list-filter" data-tstatus="done" type="button">已完成</button>
+        </div>
+      </div>
+      <p id="ticketNotice" class="notice" hidden></p>
+      <div id="ticketList" class="hlist"></div>
+      <div id="ticketEmpty" class="list-empty" hidden>还没有工单。</div>
+    </section>
+
+    <section id="viewCopy" class="view" hidden>
+      <div class="copy-tabs" id="copyTabs" role="tablist" aria-label="文案分组"></div>
+      <p class="copy-hint">留空 = 使用页面默认文案；换行直接回车。每个分组单独保存，保存后刷新求助站即可看到。</p>
+      <p id="copyNotice" class="notice" hidden></p>
+      <form id="copyForm" class="copy-form"></form>
+    </section>
+  </main>
+</div>
+
+<dialog id="contactDlg" class="hdialog">
+  <h2>求助联系方式</h2>
+  <pre id="contactText"></pre>
+  <form method="dialog"><button class="btn-primary" type="submit">关闭</button></form>
+</dialog>
+
+<script src="/assets/supabase-js.min.js?v=e5a6f9be"></script>
+<script src="/assets/backend-config.js"></script>
+<script src="/admin/help/help-admin.js?v=e5a6f9be"></script>
+</body>
+</html>
