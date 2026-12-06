@@ -54,7 +54,9 @@ export async function onRequest(context) {
     || url.pathname === '/account' || url.pathname.startsWith('/account/')
     || url.pathname === '/notifications' || url.pathname.startsWith('/notifications/');
   const cache = isPrivate ? null : await getCache();
-  const key = new Request(url.origin + url.pathname + url.search, { method: 'GET' });
+  const version = (context.env && context.env.CF_PAGES_COMMIT_SHA) || 'dev';
+  const key = new Request(url.origin + url.pathname + url.search
+    + (url.search ? '&' : '?') + '__bz=' + version, { method: 'GET' });
 
   if (cache) {
     const hit = await cache.match(key);
