@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/assets/*",
+    "/creator/*.webp",
+    "/creator/*.jpg",
+    "/creator/*.png",
+    "/creator/*.js",
+    "/supabase/*",
+    "/scripts/*",
+    "/*.xml",
+    "/*.txt",
+    "/favicon.ico"
+  ]
+}
