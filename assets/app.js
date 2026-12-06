@@ -32,8 +32,8 @@
      写了正版 ID 就拿皮肤正脸当头像；两个源轮着试，
      都取不到再把头像换回那个字。静态卡片用 data-mc="ID" 标记。 */
   const SKIN_SOURCES = [
-    (id, px) => 'https://mc-heads.net/avatar/' + id + '/' + px,
     (id, px) => 'https://minotar.net/helm/' + id + '/' + px + '.png',
+    (id, px) => 'https://mc-heads.net/avatar/' + id + '/' + px,
   ];
   const SKIN_PX = 96;
   const attr = (v) =>

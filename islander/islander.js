@@ -272,7 +272,7 @@
 
     // 头像：取不到就画名字第一个字，不挡住出图
     const avaSrc = card.avatar_url
-      || (card.mc_id ? 'https://mc-heads.net/avatar/' + encodeURIComponent(card.mc_id) + '/160' : '');
+      || (card.mc_id ? 'https://minotar.net/helm/' + encodeURIComponent(card.mc_id) + '/160.png' : '');
     const cx = 584;
     const cy = 150;
     const r = 66;
