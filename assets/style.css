@@ -1307,7 +1307,13 @@ h3 { font-size: 19px; line-height: 1.5; }
 }
 .faq-a > * { min-height: 0; overflow: hidden; }
 .faq-item.open .faq-a { grid-template-rows: 1fr; }
-.faq-a p { padding: 0 40px 0 0; font-size: 14.5px; color: var(--muted); max-width: 62ch; }
+.faq-a p {
+  padding: 0 40px 0 0;
+  font-size: 14.5px;
+  color: var(--muted);
+  max-width: 62ch;
+  transition: padding-bottom 0.38s var(--ease-out);
+}
 .faq-item.open .faq-a p { padding-bottom: 22px; }
 
 /* ---------- 07 响应式 ---------- */
