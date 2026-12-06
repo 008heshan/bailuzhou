@@ -3,10 +3,10 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=60
+  Cache-Control: public, max-age=0, must-revalidate
 
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=31536000, s-maxage=31536000, immutable
 
 /admin/*
   X-Robots-Tag: noindex, nofollow
@@ -22,4 +22,4 @@
 /creator/memory-2.webp
 /creator/memory-3.webp
 /creator/memory-4.webp
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
