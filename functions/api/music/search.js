@@ -11,6 +11,16 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   },
 });
 
+const readJson = async (url, init) => {
+  try {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+};
+
 export async function onRequestGet({ request, waitUntil }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 48);
@@ -24,50 +34,71 @@ export async function onRequestGet({ request, waitUntil }) {
     if (hit) return hit;
   }
 
-  try {
-    const searchRes = await fetch(
-      'https://music.163.com/api/search/get?s=' + encodeURIComponent(q) + '&type=1&limit=12&offset=0',
-      { headers: HEADERS, signal: AbortSignal.timeout(9000) }
-    );
-    if (!searchRes.ok) return json({ songs: [], error: 'upstream' }, 502);
+  const enc = encodeURIComponent(q);
 
-    const data = await searchRes.json();
-    const raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
-    if (!raw.length) return json({ songs: [] });
+  // 旧版接口在多数边缘节点可用
+  let data = await readJson(
+    'https://music.163.com/api/search/get?s=' + enc + '&type=1&limit=12&offset=0',
+    { headers: HEADERS }
+  );
+  let raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
 
-    let covers = {};
-    const ids = raw.map((song) => song.id).filter(Boolean);
-    if (ids.length) {
-      try {
-        const detailRes = await fetch(
-          'https://music.163.com/api/song/detail?ids=[' + ids.join(',') + ']',
-          { headers: HEADERS, signal: AbortSignal.timeout(3500) }
-        );
-        if (detailRes.ok) {
-          const detail = await detailRes.json();
-          (detail.songs || []).forEach((song) => {
-            covers[song.id] = song?.album?.picUrl || '';
-          });
-        }
-      } catch (e) {
-        /* 封面失败不影响搜索结果 */
+  // 旧版接口被限流时，退到 cloudsearch
+  if (!raw.length) {
+    data = await readJson(
+      'https://music.163.com/api/cloudsearch/pc',
+      {
+        method: 'POST',
+        headers: { ...HEADERS, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 's=' + enc + '&type=1&limit=12&offset=0',
       }
-    }
+    );
+    raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
+  }
 
-    const songs = raw.map((song) => ({
+  if (!raw.length) return json({ songs: [] });
+
+  const covers = {};
+  raw.forEach((song) => {
+    const pic = song?.al?.picUrl || song?.album?.picUrl || '';
+    if (pic) covers[song.id] = pic;
+  });
+
+  const missing = raw.filter((song) => !covers[song.id]).map((song) => song.id).filter(Boolean);
+  if (missing.length) {
+    try {
+      const detailRes = await fetch(
+        'https://music.163.com/api/song/detail?ids=[' + missing.join(',') + ']',
+        { headers: HEADERS, signal: AbortSignal.timeout(3500) }
+      );
+      if (detailRes.ok) {
+        const detail = await detailRes.json();
+        (detail.songs || []).forEach((song) => {
+          covers[song.id] = song?.album?.picUrl || '';
+        });
+      }
+    } catch (e) {
+      /* 封面失败不影响搜索结果 */
+    }
+  }
+
+  const songs = raw.map((song) => {
+    const artists = song.ar || song.artists || [];
+    const album = song.al || song.album || {};
+    return {
       id: song.id,
-      name: song.name,
-      artist: (song.artists || []).map((a) => a.name).filter(Boolean).join(' / '),
-      album: song?.album?.name || '',
-      duration: song.duration || 0,
+      name: song.name || '',
+      artist: artists.map((a) => a.name).filter(Boolean).join(' / '),
+      album: album.name || '',
+      duration: song.dt || song.duration || 0,
       fee: song.fee || 0,
       cover: covers[song.id] || '',
-    }));
+    };
+  });
 
-    const response = json({ songs });
-    if (songs.length && cache && typeof waitUntil === 'function') waitUntil(cache.put(cacheKey, response.clone()));
-    return response;
-  } catch (err) {
-    return json({ songs: [], error: 'upstream' }, 502);
+  const response = json({ songs });
+  if (songs.length && cache && typeof waitUntil === 'function') {
+    waitUntil(cache.put(cacheKey, response.clone()));
   }
+  return response;
 }
