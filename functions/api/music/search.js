@@ -18,7 +18,7 @@ export async function onRequestGet({ request }) {
 
   try {
     const searchRes = await fetch(
-      'https://music.163.com/api/search/get/web?s=' + encodeURIComponent(q) + '&type=1&limit=12',
+      'https://music.163.com/api/search/get?s=' + encodeURIComponent(q) + '&type=1&limit=12&offset=0',
       { headers: HEADERS, signal: AbortSignal.timeout(9000) }
     );
     if (!searchRes.ok) return json({ songs: [], error: 'upstream' }, 502);
