@@ -7,14 +7,22 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: {
     'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'public, max-age=30',
+    'cache-control': 'public, max-age=300',
   },
 });
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, waitUntil }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 48);
   if (!q) return json({ songs: [] });
+
+  let cache = null;
+  try { cache = caches.default; } catch (e) { /* ignore */ }
+  const cacheKey = new Request(request.url, { method: 'GET' });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
 
   try {
     const searchRes = await fetch(
@@ -33,7 +41,7 @@ export async function onRequestGet({ request }) {
       try {
         const detailRes = await fetch(
           'https://music.163.com/api/song/detail?ids=[' + ids.join(',') + ']',
-          { headers: HEADERS, signal: AbortSignal.timeout(7000) }
+          { headers: HEADERS, signal: AbortSignal.timeout(3500) }
         );
         if (detailRes.ok) {
           const detail = await detailRes.json();
@@ -56,7 +64,9 @@ export async function onRequestGet({ request }) {
       cover: covers[song.id] || '',
     }));
 
-    return json({ songs });
+    const response = json({ songs });
+    if (songs.length && cache && typeof waitUntil === 'function') waitUntil(cache.put(cacheKey, response.clone()));
+    return response;
   } catch (err) {
     return json({ songs: [], error: 'upstream' }, 502);
   }

@@ -250,6 +250,18 @@
   };
 
   /* ---------- 搜索 ---------- */
+  const renderSearchLoading = () => {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 5; i += 1) {
+      const row = document.createElement('div');
+      row.className = 'track-row is-skeleton';
+      row.innerHTML = '<span class="track-index">--</span><span class="sk sk-cover"></span><span class="track-text"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span><span class="track-dur">--:--</span>';
+      frag.appendChild(row);
+    }
+    list.replaceChildren(frag);
+    panelEmpty.hidden = true;
+  };
+
   const renderSearchResults = (songs, q) => {
     queue = songs.map((s) => ({
       id: s.id,
@@ -282,6 +294,7 @@
     panelTitle.textContent = '正在搜索…';
     sourceChip.innerHTML = '<i aria-hidden="true"></i>网易云 · 搜索';
     backBtn.hidden = false;
+    renderSearchLoading();
     list.setAttribute('aria-busy', 'true');
     try {
       const res = await fetch('/api/music/search?q=' + encodeURIComponent(q), {
