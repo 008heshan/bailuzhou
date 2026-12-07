@@ -4,7 +4,7 @@ const create = async () => {
   try {
     const res = await neteaseFetch('https://music.163.com/api/login/qrcode/unikey?type=1', {
       method: 'POST',
-      timeout: 9000,
+      timeout: 6000,
     });
     const data = await res.json();
     if (!data || data.code !== 200 || !data.unikey) {

@@ -145,9 +145,9 @@ export const pickCookieHeader = (setCookies) => {
   return Array.from(map.values()).join('; ');
 };
 
-export const fetchNeteaseAccount = async (cookie) => {
+export const fetchNeteaseAccount = async (cookie, timeout = 5000) => {
   try {
-    const res = await neteaseFetch('https://music.163.com/api/nuser/account/get', { cookie, timeout: 10000 });
+    const res = await neteaseFetch('https://music.163.com/api/nuser/account/get', { cookie, timeout });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data || data.code !== 200 || !data.profile) return null;

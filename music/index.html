@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#070a10">
 <link rel="canonical" href="https://bailuzhou.top/music/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23070a10'/%3E%3Ccircle cx='50' cy='50' r='22' fill='none' stroke='%23d8b26b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23d8b26b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/music/music.css?v=5ee13016">
+<link rel="stylesheet" href="/music/music.css?v=4e2de3a682a75c7d">
+<link rel="prefetch" href="/music/qrcode.min.js">
 </head>
 <body class="music-page">
 
@@ -66,7 +67,13 @@
       <div class="deck-info">
         <div class="deck-meta">
           <span>SIDE A</span><i aria-hidden="true"></i><span id="sourceLabel">网易云 · 公开曲库</span>
-          <button class="deck-lyrics-btn" id="openLyricsBtn" type="button">歌词</button>
+          <div class="deck-tools">
+            <button class="deck-chip" id="modeBtn" type="button" aria-label="播放模式：列表循环" title="列表循环">
+              <span class="deck-chip-icon" id="modeIcon" aria-hidden="true">↻</span><span id="modeLabel">列表循环</span>
+            </button>
+            <button class="deck-chip" id="eqBtn" type="button" aria-expanded="false" aria-controls="eqModal">均衡器</button>
+            <button class="deck-chip" id="openLyricsBtn" type="button">歌词</button>
+          </div>
         </div>
         <h2 id="trackTitle">我想（正式版）</h2>
         <p class="deck-artist" id="trackArtist">法老 / 泠风</p>
@@ -116,13 +123,23 @@
         </div>
       </div>
 
-      <div class="panel-tabs" role="tablist" aria-label="播放列表与歌词">
-        <button class="panel-tab is-active" id="tabQueue" type="button" role="tab" aria-selected="true" aria-controls="trackList" data-panel-tab="queue">播放列表</button>
+      <div class="panel-tabs" role="tablist" aria-label="播放队列、我的列表与歌词">
+        <button class="panel-tab is-active" id="tabQueue" type="button" role="tab" aria-selected="true" aria-controls="trackList" data-panel-tab="queue">播放队列</button>
+        <button class="panel-tab" id="tabSaved" type="button" role="tab" aria-selected="false" aria-controls="savedPanel" data-panel-tab="saved">我的列表</button>
         <button class="panel-tab" id="tabLyrics" type="button" role="tab" aria-selected="false" aria-controls="lyricsPanel" data-panel-tab="lyrics">歌词</button>
       </div>
 
       <div class="panel-body">
         <div class="tracklist" id="trackList" role="tabpanel" aria-labelledby="tabQueue"></div>
+
+        <div class="saved-panel" id="savedPanel" role="tabpanel" aria-labelledby="tabSaved" hidden>
+          <div class="saved-bar">
+            <span id="savedCount">0 首</span>
+            <button id="playAllBtn" type="button" disabled>播放全部</button>
+          </div>
+          <div class="tracklist saved-list" id="playlistList"></div>
+          <p class="lyrics-empty" id="savedEmpty">还没有收藏。点歌曲右侧的 + 加入播放列表。</p>
+        </div>
 
         <div class="lyrics-panel" id="lyricsPanel" role="tabpanel" aria-labelledby="tabLyrics" hidden>
           <div class="lyrics-scroll" id="lyricsScroll">
@@ -196,19 +213,36 @@
     </div>
 
     <div class="platform-row">
-      <span class="platform-mark"><img src="/music/logos/sogou.svg" alt="" width="24" height="24"></span>
+      <span class="platform-mark"><img src="/music/logos/kugou.svg" alt="" width="24" height="24"></span>
       <div class="platform-body">
-        <b>搜狗音乐</b>
+        <b>酷狗音乐</b>
         <small>曲库与账号体系待平台授权</small>
       </div>
       <span class="platform-state">待接入</span>
     </div>
 
-    <p class="platform-note">网易云登录使用官方扫码接口：二维码由后端生成，轮询和账号校验也在后端完成；成功后才写入加密会话，退出即清除。受平台云端限制，VIP 曲目当前只提供试听片段，完整播放需要平台授权。QQ 音乐、搜狗音乐不接收密码，也不保存任何 Cookie。</p>
+    <p class="platform-note">网易云登录使用官方扫码接口：二维码由后端生成，轮询和账号校验也在后端完成；成功后才写入加密会话，退出即清除。受平台云端限制，VIP 曲目当前只提供试听片段，完整播放需要平台授权。QQ 音乐、酷狗音乐不接收密码，也不保存任何 Cookie。</p>
     <a class="platform-link" href="https://music.163.com/" target="_blank" rel="noopener noreferrer">去网易云网页版 ↗</a>
   </div>
 </div>
 
-<script src="/music/music.js?v=5ee13016" defer></script>
+<div class="eq-modal" id="eqModal" hidden>
+  <div class="eq-backdrop" data-eq-close></div>
+  <div class="eq-card" role="dialog" aria-modal="true" aria-labelledby="eqTitle">
+    <button class="platform-close" type="button" data-eq-close aria-label="关闭">×</button>
+    <p class="platform-kicker">EQUALIZER / 6 BAND</p>
+    <h2 id="eqTitle">均衡器</h2>
+    <p class="eq-intro">实时作用于播放和频谱，设置保存在本机。</p>
+    <div class="eq-presets" id="eqPresets"></div>
+    <div class="eq-bands" id="eqBands"></div>
+    <div class="eq-foot">
+      <button class="eq-reset" id="eqReset" type="button">重置</button>
+      <span class="eq-note" id="eqNote">平坦</span>
+      <button class="eq-done" type="button" data-eq-close>完成</button>
+    </div>
+  </div>
+</div>
+
+<script src="/music/music.js?v=4e2de3a682a75c7d" defer></script>
 </body>
 </html>

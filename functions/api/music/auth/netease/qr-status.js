@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
   try {
     upstream = await neteaseFetch(
       'https://music.163.com/api/login/qrcode/client/login?key=' + encodeURIComponent(key) + '&type=1',
-      { redirect: 'manual', timeout: 9000 }
+      { redirect: 'manual', timeout: 5000 }
     );
   } catch (e) {
     return json({ status: 'error', message: 'upstream' }, 502);
@@ -37,17 +37,21 @@ export async function onRequestGet({ request, env }) {
   }
 
   const cookie = pickCookieHeader(getSetCookies(upstream.headers));
-  if (!cookie) {
+  if (!cookie || !/(^|;\s*)MUSIC_U=/.test(cookie)) {
     return json({ status: 'error', message: 'no_cookie' }, 502);
   }
 
-  // 不信任二维码接口自己的昵称，拿凭证再验证一次
-  const account = await fetchNeteaseAccount(cookie);
-  if (!account) {
-    return json({ status: 'error', message: 'verify_failed' }, 502);
-  }
+  // 账号接口在部分边缘节点会被拦，最多等 1.5 秒；拿不到就用二维码返回的资料，
+  // 凭证本身已经来自网易云官方的 803 确认，不再让前端干等。
+  let user = {
+    nickname: data.nickname || '网易云用户',
+    avatar: String(data.avatarUrl || '').replace(/^http:/, 'https:'),
+    vipType: 0,
+    userId: 0,
+  };
+  const account = await fetchNeteaseAccount(cookie, 1500);
+  if (account) user = publicUser(account);
 
-  const user = publicUser(account);
   const exp = Date.now() + 7 * 24 * 60 * 60 * 1000;
   const token = await seal({ platform: 'netease', cookie, user, exp }, env);
 

@@ -3,6 +3,9 @@ const HEADERS = {
   referer: 'https://music.163.com/',
 };
 
+const LIMIT = 30;
+const CACHE_VERSION = 'v3';
+
 const json = (data, status = 200, cache = 'no-store') => new Response(JSON.stringify(data), {
   status,
   headers: {
@@ -28,7 +31,7 @@ export async function onRequestGet({ request, waitUntil }) {
 
   let cache = null;
   try { cache = caches.default; } catch (e) { /* ignore */ }
-  const cacheKey = new Request(request.url, { method: 'GET' });
+  const cacheKey = new Request(request.url + (request.url.includes('?') ? '&' : '?') + '__v=' + CACHE_VERSION, { method: 'GET' });
   if (cache) {
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
@@ -37,26 +40,26 @@ export async function onRequestGet({ request, waitUntil }) {
   const enc = encodeURIComponent(q);
   let upstreamFailed = false;
 
-  // 旧版接口在多数边缘节点可用
+  // cloudsearch 结果更全，带完整专辑和 fee，优先用它
   let data = await readJson(
-    'https://music.163.com/api/search/get?s=' + enc + '&type=1&limit=12&offset=0',
-    { headers: HEADERS }
+    'https://music.163.com/api/cloudsearch/pc',
+    {
+      method: 'POST',
+      headers: { ...HEADERS, 'content-type': 'application/x-www-form-urlencoded' },
+      body: 's=' + enc + '&type=1&limit=' + LIMIT + '&offset=0',
+    }
   );
   upstreamFailed = !data;
-  let raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
+  let raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, LIMIT) : [];
 
-  // 旧版接口被限流时，退到 cloudsearch
+  // 新版接口被限流时，退回旧版搜索
   if (!raw.length) {
     data = await readJson(
-      'https://music.163.com/api/cloudsearch/pc',
-      {
-        method: 'POST',
-        headers: { ...HEADERS, 'content-type': 'application/x-www-form-urlencoded' },
-        body: 's=' + enc + '&type=1&limit=12&offset=0',
-      }
+      'https://music.163.com/api/search/get?s=' + enc + '&type=1&limit=' + LIMIT + '&offset=0',
+      { headers: HEADERS }
     );
     upstreamFailed = !data;
-    raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
+    raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, LIMIT) : [];
   }
 
   // 空结果不写浏览器缓存，避免一次限流后五分钟都显示“没找到”
@@ -97,7 +100,8 @@ export async function onRequestGet({ request, waitUntil }) {
       artist: artists.map((a) => a.name).filter(Boolean).join(' / '),
       album: album.name || '',
       duration: song.dt || song.duration || 0,
-      fee: song.fee || 0,
+      // 1 = VIP，4 = 付费专辑，8 = 免费低码率，不能把 8 当 VIP
+      fee: Number(song.fee) || 0,
       cover: covers[song.id] || '',
     };
   });
