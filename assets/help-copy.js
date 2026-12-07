@@ -2,11 +2,14 @@
    白鹭洲 · 求助站文案
    从 settings 表读取 help_* 分组，把后台改过的文字贴回页面。
    读不到或字段为空时，保留 HTML 里的默认文案。
+   本地缓存优先：先亮页面，网络回来后再静默替换。
    ============================================================ */
 (() => {
   'use strict';
 
   const cfg = window.BAILUZHOU_BACKEND || {};
+  const CACHE_KEY = 'bz:help:copy:v1';
+  const CACHE_TTL = 5 * 60 * 1000;
   const map = Object.create(null);
   let done;
   const ready = new Promise((resolve) => { done = resolve; });
@@ -28,6 +31,18 @@
   const setPlaceholder = (el, value) => {
     const v = value == null ? '' : String(value).trim();
     if (v) el.placeholder = v;
+  };
+
+  const absorb = (rows) => {
+    (rows || []).forEach((row) => {
+      if (!row || !row.key || !/^help_/.test(row.key)) return;
+      if (!row.value || typeof row.value !== 'object') return;
+      Object.keys(row.value).forEach((field) => {
+        const v = row.value[field];
+        if (v == null) return;
+        map[row.key + '.' + field] = v;
+      });
+    });
   };
 
   const apply = () => {
@@ -64,10 +79,24 @@
     each('.page-tabs a[href="/help/"]', 'help_shared.nav_cover');
   };
 
-  if (!cfg.url || !cfg.anonKey) {
-    done();
-    return;
+  /* 先用上次缓存的文案亮页面，脚本初始化不再等网络 */
+  let cachedAt = 0;
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const box = JSON.parse(raw);
+      if (box && Array.isArray(box.rows)) {
+        absorb(box.rows);
+        cachedAt = Number(box.t) || 0;
+        apply();
+      }
+    }
+  } catch (e) {
+    /* 隐私模式 / 坏数据：直接用 HTML 默认文案 */
   }
+  done();
+
+  if (!cfg.url || !cfg.anonKey) return;
 
   const headers = {
     apikey: cfg.anonKey,
@@ -75,20 +104,24 @@
     Accept: 'application/json',
   };
 
-  fetch(cfg.url + '/rest/v1/settings?select=key,value', { headers })
+  fetch(cfg.url + '/rest/v1/settings?select=key,value', {
+    headers,
+    // 缓存还新鲜时把这次刷新降为低优先级，别抢首屏带宽
+    priority: cachedAt && Date.now() - cachedAt < CACHE_TTL ? 'low' : 'auto',
+  })
     .then((res) => (res.ok ? res.json() : []))
     .then((rows) => {
-      (rows || []).forEach((row) => {
-        if (!row || !row.key || !/^help_/.test(row.key)) return;
-        if (!row.value || typeof row.value !== 'object') return;
-        Object.keys(row.value).forEach((field) => {
-          const v = row.value[field];
-          if (v == null) return;
-          map[row.key + '.' + field] = v;
-        });
-      });
+      if (!Array.isArray(rows) || !rows.length) return;
+      const before = JSON.stringify(map);
+      absorb(rows);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), rows }));
+      } catch (e) {
+        /* 容量满了就只保留当前内存里的文案 */
+      }
+      if (JSON.stringify(map) === before) return;
       apply();
+      document.dispatchEvent(new CustomEvent('bz:helpcopy'));
     })
-    .catch(() => {})
-    .finally(done);
+    .catch(() => {});
 })();

@@ -1,3 +1,6 @@
+import { qqSearch } from './_lib/qq.js';
+import { kugouSearch } from './_lib/kugou.js';
+
 const HEADERS = {
   'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
   referer: 'https://music.163.com/',
@@ -27,7 +30,26 @@ const readJson = async (url, init) => {
 export async function onRequestGet({ request, waitUntil }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 48);
+  const source = (url.searchParams.get('source') || 'netease').toLowerCase();
   if (!q) return json({ songs: [] });
+
+  if (source === 'qq') {
+    try {
+      const songs = await qqSearch(q);
+      return json({ songs, upstream: 'ok', source: 'qq' }, 200, 'public, max-age=300');
+    } catch (e) {
+      return json({ songs: [], upstream: 'error', source: 'qq' });
+    }
+  }
+
+  if (source === 'kugou') {
+    try {
+      const songs = await kugouSearch(q);
+      return json({ songs, upstream: 'ok', source: 'kugou' }, 200, 'public, max-age=300');
+    } catch (e) {
+      return json({ songs: [], upstream: 'error', source: 'kugou' });
+    }
+  }
 
   let cache = null;
   try { cache = caches.default; } catch (e) { /* ignore */ }
@@ -103,6 +125,8 @@ export async function onRequestGet({ request, waitUntil }) {
       // 1 = VIP，4 = 付费专辑，8 = 免费低码率，不能把 8 当 VIP
       fee: Number(song.fee) || 0,
       cover: covers[song.id] || '',
+      source: 'netease',
+      mediaId: '',
     };
   });
 

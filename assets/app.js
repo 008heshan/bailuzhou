@@ -402,6 +402,15 @@
       });
   }
 
+  /* 空闲时把两个副站的 HTML 也预热掉：从主站过去少等一次往返。 */
+  if (!conn.saveData && !/^2g/.test(conn.effectiveType || '')) {
+    const warmSubsites = () => {
+      ['/help/', '/music/'].forEach((href) => prefetch(href));
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(warmSubsites, { timeout: 3000 });
+    else window.setTimeout(warmSubsites, 2400);
+  }
+
   /* ---------- 跨页共享元素：把封面信息交给详情页 ----------
      帖子 / 成果的卡片图有 view-transition-name，详情页第一帧会用
      sessionStorage 里的同一张图占位，View Transition 就能从卡片长过去。 */

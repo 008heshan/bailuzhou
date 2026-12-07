@@ -1,7 +1,31 @@
 import { json, neteaseFetch } from './_lib/session.js';
+import { qqLyric } from './_lib/qq.js';
+import { kugouLyric } from './_lib/kugou.js';
 
 export async function onRequestGet({ request, waitUntil }) {
-  const id = (new URL(request.url).searchParams.get('id') || '').trim();
+  const params = new URL(request.url).searchParams;
+  const source = (params.get('source') || 'netease').toLowerCase();
+  const id = (params.get('id') || '').trim();
+
+  if (source === 'qq') {
+    if (!/^[A-Za-z0-9]{1,64}$/.test(id)) return json({ lrc: '', tlyric: '' });
+    try {
+      const data = await qqLyric(id);
+      return json(data, 200, data.lrc ? { 'cache-control': 'public, max-age=3600' } : { 'cache-control': 'no-store' });
+    } catch (e) {
+      return json({ lrc: '', tlyric: '' });
+    }
+  }
+
+  if (source === 'kugou') {
+    if (!/^[a-f0-9]{32}$/i.test(id)) return json({ lrc: '', tlyric: '' });
+    try {
+      const data = await kugouLyric(id, Number(params.get('duration')) || 0);
+      return json(data, 200, data.lrc ? { 'cache-control': 'public, max-age=3600' } : { 'cache-control': 'no-store' });
+    } catch (e) {
+      return json({ lrc: '', tlyric: '' });
+    }
+  }
   if (!/^\d{3,20}$/.test(id)) return json({ lrc: '', tlyric: '' });
 
   let cache = null;

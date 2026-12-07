@@ -111,6 +111,15 @@
     isCover: document.body.classList.contains('page-cover'),
   };
 
+  /* 后台文案静默刷新后，把依赖文案的动态部分重新贴一遍 */
+  document.addEventListener('bz:helpcopy', () => {
+    applyCopyLabels();
+    if (page.isHall && !state.loading) {
+      renderStats();
+      renderList();
+    }
+  });
+
   /* ---------- 工具 ---------- */
 
   const clean = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -400,6 +409,29 @@
 
   /* ---------- 读取数据 ---------- */
 
+  /* 公开求助列表做一层本地缓存：先用上次的快照亮页面，后台再静默刷新。
+     只缓存大厅公开列表，不含任何账号或私密工单数据。 */
+  const HALL_CACHE_KEY = 'bz:help:hall:v1';
+  const HALL_CACHE_TTL = 5 * 60 * 1000;
+  const readHallCache = () => {
+    try {
+      const raw = localStorage.getItem(HALL_CACHE_KEY);
+      if (!raw) return null;
+      const box = JSON.parse(raw);
+      if (!box || !Array.isArray(box.rows)) return null;
+      return { rows: box.rows, t: Number(box.t) || 0 };
+    } catch (e) {
+      return null;
+    }
+  };
+  const writeHallCache = (rows) => {
+    try {
+      localStorage.setItem(HALL_CACHE_KEY, JSON.stringify({ t: Date.now(), rows }));
+    } catch (e) {
+      /* 容量满了就放弃缓存，不影响正常渲染 */
+    }
+  };
+
   const loadRequests = async () => {
     if (!page.isHall) return;
     if (!configured) {
@@ -412,11 +444,22 @@
       return;
     }
 
+    const cached = readHallCache();
+    const cacheFresh = !!(cached && Date.now() - cached.t < HALL_CACHE_TTL);
+    if (cached && cached.rows.length) {
+      state.items = cached.rows;
+      state.loading = false;
+      state.wired = true;
+      renderStats();
+      renderList();
+    }
+
     try {
       const res = await fetch(
         API + '/rest/v1/help_requests?select=' + COLS +
           '&status=in.(open,claimed,solved)&order=created_at.desc&limit=80',
-        { headers: HEADERS, cache: 'no-store' }
+        // 已经有新鲜快照时把这次刷新降为低优先级，别抢样式和首屏的带宽
+        { headers: HEADERS, cache: 'no-store', priority: cacheFresh ? 'low' : 'auto' }
       );
 
       if (!res.ok) {
@@ -437,10 +480,19 @@
       state.items = Array.isArray(rows) ? rows : [];
       state.loading = false;
       state.wired = true;
+      if (state.items.length) writeHallCache(state.items);
       renderStats();
       renderList();
     } catch (err) {
       console.warn('[求助站] 读取失败', err);
+      if (cached && cached.rows.length) {
+        // 网络没接通就继续用上次的快照，不把已经亮起来的大厅清空
+        state.loading = false;
+        state.wired = true;
+        renderStats();
+        renderList();
+        return;
+      }
       state.loading = false;
       state.wired = false;
       showRetry(
@@ -1461,6 +1513,20 @@
 
   /* ---------- 启动 ---------- */
 
+  /* 空闲时预热主站和音乐站，跨副站切换少等一次往返 */
+  const prefetchSites = () => {
+    const conn = navigator.connection || {};
+    if (conn.saveData || /^2g/.test(conn.effectiveType || '')) return;
+    ['/', '/music/'].forEach((href) => {
+      if (document.querySelector('link[rel="prefetch"][href="' + href + '"]')) return;
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.as = 'document';
+      link.href = href;
+      document.head.appendChild(link);
+    });
+  };
+
   const init = async () => {
     bindFaqMotion();
     if (window.BZHelpCopy && window.BZHelpCopy.ready) {
@@ -1490,6 +1556,9 @@
     if (ticketForm) ticketForm.addEventListener('submit', submitTicket);
 
     bootAuth();
+
+    if (window.requestIdleCallback) window.requestIdleCallback(prefetchSites, { timeout: 3000 });
+    else window.setTimeout(prefetchSites, 2400);
 
     if (page.isHall) {
       loadRequests();

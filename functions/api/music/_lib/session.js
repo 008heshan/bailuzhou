@@ -6,6 +6,11 @@
    ============================================================ */
 
 const COOKIE_NAME = 'bz_music_session';
+export const SESSION_COOKIES = {
+  netease: COOKIE_NAME,
+  qq: 'bz_music_session_qq',
+  kugou: 'bz_music_session_kugou',
+};
 const MAX_AGE = 60 * 60 * 24 * 7;
 const FALLBACK_SECRET = 'bailuzhou::midnight-vinyl::session::v1::9f4c2d7a6e1b';
 
@@ -88,8 +93,8 @@ const parseCookies = (request) => {
   return out;
 };
 
-export const readSession = async (request, env) => {
-  const token = parseCookies(request)[COOKIE_NAME];
+export const readSession = async (request, env, cookieName = COOKIE_NAME) => {
+  const token = parseCookies(request)[cookieName];
   if (!token) return null;
   const data = await open(token, env);
   if (!data || typeof data.cookie !== 'string' || !data.cookie) return null;
@@ -97,12 +102,12 @@ export const readSession = async (request, env) => {
   return data;
 };
 
-export const sessionCookie = (token, maxAge = MAX_AGE) => (
-  COOKIE_NAME + '=' + token + '; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge
+export const sessionCookie = (token, maxAge = MAX_AGE, cookieName = COOKIE_NAME) => (
+  cookieName + '=' + token + '; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge
 );
 
-export const clearSessionCookie = () => (
-  COOKIE_NAME + '=; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=0'
+export const clearSessionCookie = (cookieName = COOKIE_NAME) => (
+  cookieName + '=; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=0'
 );
 
 /* ---------- 网易云上游 ---------- */
@@ -129,7 +134,7 @@ export const getSetCookies = (headers) => {
 };
 
 const COOKIE_ALLOW = new Set([
-  'MUSIC_U', 'MUSIC_A', 'MUSIC_R_U', '__csrf', 'NMTID', '__remember_me',
+  'MUSIC_U', 'MUSIC_A', 'MUSIC_R_U', 'MUSIC_A_T', 'MUSIC_R_T', '__csrf', 'NMTID', '__remember_me',
   '_ntes_nuid', 'WEVNSM', 'WNMCID', 'os', 'appver', 'channel',
 ]);
 
@@ -172,12 +177,12 @@ export const mergeCookieHeaders = (...headers) => {
   return Array.from(map.values()).join('; ');
 };
 
-export const qrSessionCookie = (token, maxAge = 300) => (
-  'bz_qr_session=' + token + '; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge
+export const qrSessionCookie = (token, maxAge = 300, cookieName = 'bz_qr_session') => (
+  cookieName + '=' + token + '; Path=/api/music; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge
 );
 
-export const readQrSession = async (request, env) => {
-  const token = parseCookies(request).bz_qr_session;
+export const readQrSession = async (request, env, cookieName = 'bz_qr_session') => {
+  const token = parseCookies(request)[cookieName];
   if (!token) return null;
   const data = await open(token, env);
   if (!data || typeof data.cookie !== 'string' || !data.cookie) return null;
@@ -186,15 +191,22 @@ export const readQrSession = async (request, env) => {
 };
 
 export const fetchNeteaseAccount = async (cookie, timeout = 5000) => {
-  try {
-    const res = await neteaseFetch('https://music.163.com/api/nuser/account/get', { cookie, timeout });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!data || data.code !== 200 || !data.profile) return null;
-    return data;
-  } catch (e) {
-    return null;
+  // 新版页面用的是 /api/w/nuser/account/get，旧路径留作兜底
+  const urls = [
+    'https://music.163.com/api/w/nuser/account/get',
+    'https://music.163.com/api/nuser/account/get',
+  ];
+  for (let i = 0; i < urls.length; i += 1) {
+    try {
+      const res = await neteaseFetch(urls[i], { cookie, timeout });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && Number(data.code) === 200 && data.profile) return data;
+    } catch (e) {
+      /* 换下一个路径 */
+    }
   }
+  return null;
 };
 
 export const publicUser = (account) => {
