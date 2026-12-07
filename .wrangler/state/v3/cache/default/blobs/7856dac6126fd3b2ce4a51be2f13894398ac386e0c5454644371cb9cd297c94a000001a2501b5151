@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>白鹭洲</title>
+<meta name="description" content="白鹭洲是服务器旗下的建筑与景观组织。在方块之间，把想法盖成风景。">
+<meta name="theme-color" content="#f6f7f9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/style.css?v=9041248d">
+<link rel="alternate" type="application/rss+xml" title="白鹭洲 · 文章与动态" href="/feed.xml">
+<link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
+<script src="/assets/backend-config.js?v=9041248d" defer></script>
+<script>document.documentElement.className += ' js';</script>
+
+  <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
+  <meta property="og:site_name" content="白鹭洲">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="白鹭洲">
+  <meta property="og:description" content="白鹭洲是服务器旗下的建筑与景观组织。在方块之间，把想法盖成风景。">
+  <meta property="og:url" content="https://bailuzhou.top/">
+  <meta property="og:image" content="https://bailuzhou.top/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://bailuzhou.top/">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/">
+      <span class="mark">
+        <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span>白鹭洲</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <span class="nav-pill" aria-hidden="true"></span>
+      <a href="/about/">关于</a>
+      <a href="/history/">历史</a>
+      <a href="/members/">成员</a>
+      <a href="/works/">成果</a>
+      <a href="/community/">社区</a>
+      <div class="nav-more">
+        <button class="nav-more-btn" type="button" aria-haspopup="true" aria-expanded="false">
+          更多
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="nav-more-menu" hidden>
+          <a href="/music/"><b>音乐站</b><span>music</span></a>
+          <a href="/machines/"><b>机器坐标</b><span>machines</span></a>
+          <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer"><b>备货系统</b><span>litetrack</span></a>
+          <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer"><b>贡献商店</b><span>coin-admin</span></a>
+        </div>
+      </div>
+      <a class="nav-station" href="/help/" aria-label="进入副站：求助站"><span class="nav-station-dot" aria-hidden="true"></span>求助站</a>
+      <a class="nav-cta" href="/join/">加入</a>
+    </nav>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navDrawer" aria-label="展开导航">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-drawer" id="navDrawer">
+    <a href="/about/">关于</a>
+    <a href="/history/">历史</a>
+    <a href="/members/">成员</a>
+    <a href="/works/">成果</a>
+    <a href="/community/">社区</a>
+    <a href="/help/">求助站</a>
+    <a href="/music/">音乐站</a>
+    <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer">备货系统 ↗</a>
+    <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer">贡献商店 ↗</a>
+    <a href="/account/">账号</a>
+    <a href="/join/" class="drawer-cta">加入我们 →</a>
+  </div>
+</header>
+
+<main>
+
+  <section class="masthead">
+    <div class="mast-kicker" data-reveal data-copy="home.kicker">服务器旗下 · 建筑与景观组织</div>
+    <div class="mast-title-wrap"><h1 class="mast-title">白鹭洲</h1></div>
+    <div class="mast-rule" data-reveal style="--d:160ms"><span></span></div>
+
+    <div class="wrap mast-bottom">
+      <span class="mast-scroll" data-copy="home.scroll_label">向下</span>
+      <span data-copy="home.recruit_label">长期开放招募</span>
+    </div>
+
+    <!-- 水印：两侧留两份同样的内容，跑马灯位移 -50% 正好接缝 -->
+    <div class="mast-ghost" aria-hidden="true">
+      <div class="mast-ghost-track">
+        <span class="mast-ghost-run"><i>BAILUZHOU</i><i>BAILUZHOU</i></span>
+        <span class="mast-ghost-run"><i>BAILUZHOU</i><i>BAILUZHOU</i></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="statement">
+    <div class="wrap">
+      <p class="statement-lead" data-reveal data-copy="home.lead">在方块之间，<br>把想法盖成风景。</p>
+      <p class="statement-body" data-reveal style="--d:100ms" data-copy="home.body">
+        白鹭洲不是管理组，也不是服务器的官方部门。我们做建筑、景观与活动场景 —— 更像是被默认信任的一小撮人：
+        服务器给一块地、一些权限，我们回给它能拿得出手的作品。
+      </p>
+    </div>
+  </section>
+
+  <section class="entries">
+    <div class="wrap" data-copy-list="home.entries" data-copy-render="home-entries">
+
+      <a class="entry" href="/about/" data-reveal>
+        <span class="n">01</span>
+        <h2>关于</h2>
+        <p>我们是谁、怎么分工、用什么规矩做事 —— 以及和服务器到底是什么关系。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <a class="entry" href="/works/" data-reveal style="--d:80ms">
+        <span class="n">02</span>
+        <h2>成果</h2>
+        <p>做过的工程，按批排下来。主城、河岸、山脊、灯会，一页一页看。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+      <a class="entry" href="/join/" data-reveal style="--d:160ms">
+        <span class="n">03</span>
+        <h2>加入</h2>
+        <p>四步进来，不看简历看作品。什么都不会也可以先聊聊想法。</p>
+        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="facts-strip" data-reveal data-copy-list="home.facts" data-copy-render="fact-pairs">
+      <div><span class="k">隶属</span><b>服务器旗下</b></div>
+      <div><span class="k">分组</span><b>设计 · 施工 · 运营</b></div>
+      <div><span class="k">成立</span><b>20XX</b></div>
+      <div><span class="k">招募</span><b>长期开放</b></div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-in">
+      <div>
+        <div class="foot-brand" data-copy="site.name">白鹭洲</div>
+        <p class="foot-note" data-copy="footer.note">服务器旗下的建筑与景观组织。有事可以在群里找人，或者直接报名。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <a href="/about/">关于</a>
+        <a href="/history/">历史</a>
+        <a href="/members/">成员</a>
+        <a href="/works/">成果</a>
+        <a href="/community/">社区</a>
+        <a href="/account/">账号</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> <span data-copy="footer.copyright">白鹭洲 · bailuzhou.top</span></span>
+      <span data-copy="footer.hosting">由 Cloudflare Pages 托管</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/assets/app.js?v=9041248d" defer></script>
+<script src="/assets/site-data.js?v=9041248d" defer></script>
+</body>
+</html>
