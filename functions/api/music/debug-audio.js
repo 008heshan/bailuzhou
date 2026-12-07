@@ -1,56 +1,61 @@
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-const H = { 'user-agent': UA, referer: 'https://music.163.com/', accept: 'application/json, text/plain, */*' };
+const H = { 'user-agent': UA, accept: 'application/json, text/plain, */*' };
 
-const brief = (r) => ({
-  status: r.status,
-  ct: r.headers.get('content-type'),
-  cl: r.headers.get('content-length'),
-  loc: (r.headers.get('location') || '').slice(0, 90),
-});
-
-const probeOuter = async (name, outer, extra) => {
-  try {
-    const r = await fetch(outer, { headers: { ...H, ...extra }, redirect: 'manual', signal: AbortSignal.timeout(10000) });
-    return { name, ...brief(r) };
-  } catch (e) {
-    return { name, error: String(e).slice(0, 120) };
-  }
+const hostOf = (u) => {
+  try { return new URL(u).host; } catch (e) { return ''; }
+};
+const schemeOf = (u) => {
+  try { return new URL(u).protocol; } catch (e) { return ''; }
 };
 
-const probeEnhance = async (name, url, extra) => {
+const testResolver = async (name, url) => {
+  const out = { name };
   try {
-    const r = await fetch(url, { headers: { ...H, ...extra }, signal: AbortSignal.timeout(10000) });
-    const j = await r.json();
-    const item = j && j.data && j.data[0];
-    let host = '';
-    try { host = item && item.url ? new URL(item.url).host : ''; } catch (e) { /* ignore */ }
-    return { name, status: r.status, code: j && j.code, item: item ? { code: item.code, hasUrl: !!item.url, host, size: item.size } : null };
+    const r = await fetch(url, { headers: H, redirect: 'manual', signal: AbortSignal.timeout(12000) });
+    out.status = r.status;
+    out.ct = r.headers.get('content-type');
+    let cdn = r.headers.get('location') || '';
+    if (!cdn && r.ok) {
+      const j = await r.json().catch(() => null);
+      cdn = (j && (j.url || (j.data && j.data.url))) || '';
+    }
+    cdn = cdn.replace(/^http:/, 'https:');
+    out.cdnHost = hostOf(cdn);
+    out.cdnScheme = schemeOf(cdn);
+    out.hasCdn = !!cdn;
+    if (cdn) {
+      try {
+        const c = await fetch(cdn, {
+          headers: { ...H, range: 'bytes=0-1023', origin: 'https://bailuzhou.top' },
+          signal: AbortSignal.timeout(12000),
+        });
+        out.cdn = {
+          status: c.status,
+          ct: c.headers.get('content-type'),
+          acao: c.headers.get('access-control-allow-origin'),
+          cr: c.headers.get('content-range'),
+        };
+      } catch (e) {
+        out.cdn = { error: String(e).slice(0, 120) };
+      }
+    }
   } catch (e) {
-    return { name, error: String(e).slice(0, 120) };
+    out.error = String(e).slice(0, 140);
   }
+  return out;
 };
 
 export async function onRequestGet({ request }) {
   const id = (new URL(request.url).searchParams.get('id') || '444323757').replace(/\D/g, '');
-  const ip = request.headers.get('cf-connecting-ip') || '';
-  const outer = 'https://music.163.com/song/media/outer/url?id=' + id + '.mp3';
-  const enhance = 'https://music.163.com/api/song/enhance/player/url?ids=[' + id + ']&br=320000';
-  const out = { id, hasClientIp: !!ip };
+  const vip = (new URL(request.url).searchParams.get('vip') || '27961159').replace(/\D/g, '');
+  const out = { id, vip };
 
-  const sets = [
-    ['none', {}],
-    ['client-real', ip ? { 'X-Real-IP': ip } : null],
-    ['client-xff', ip ? { 'X-Forwarded-For': ip } : null],
-    ['client-all', ip ? { 'X-Real-IP': ip, 'X-Forwarded-For': ip, 'Client-IP': ip } : null],
-    ['dns-real', { 'X-Real-IP': '114.114.114.114', 'X-Forwarded-For': '114.114.114.114' }],
-  ].filter((x) => x[1]);
+  out.resolvers = [];
+  out.resolvers.push(await testResolver('injahow', 'https://api.injahow.cn/meting/?type=url&id=' + id));
+  out.resolvers.push(await testResolver('qijieya', 'https://api.qijieya.cn/meting/?type=url&id=' + id));
+  out.resolvers.push(await testResolver('gdstudio', 'https://music-api.gdstudio.xyz/api.php?types=url&source=netease&id=' + id));
 
-  out.outer = [];
-  out.enhance = [];
-  for (const [name, extra] of sets) {
-    out.outer.push(await probeOuter(name, outer, extra));
-    out.enhance.push(await probeEnhance(name, enhance, extra));
-  }
+  out.vipResult = await testResolver('injahow-vip', 'https://api.injahow.cn/meting/?type=url&id=' + vip);
 
   return new Response(JSON.stringify(out), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
