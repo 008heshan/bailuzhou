@@ -64,6 +64,24 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (code === 803) {
+    // 有些节点会把登录 cookie 放在 803 的 redirectUrl 上，跟着走一次补齐
+    if (data && data.redirectUrl) {
+      try {
+        const redirect = new URL(data.redirectUrl);
+        const host = redirect.hostname;
+        if (redirect.protocol === 'https:' && (host === 'music.163.com' || host.endsWith('.music.163.com'))) {
+          const follow = await neteaseFetch(redirect.toString(), {
+            redirect: 'manual',
+            timeout: 4000,
+            cookie: jar || undefined,
+          });
+          jar = mergeCookieHeaders(jar, buildCookieJar(getSetCookies(follow.headers)));
+        }
+      } catch (e) {
+        /* 继续用已有 cookie 判断 */
+      }
+    }
+
     // 正常情况下 803 会同时下发 MUSIC_U；少数边缘节点会慢一拍，再带 cookie 补一次
     if (!/(^|;\s*)MUSIC_U=/.test(jar)) {
       try {
