@@ -116,7 +116,7 @@
     return next;
   };
 
-  const audioSrc = (id) => '/api/music/audio?id=' + encodeURIComponent(id);
+  const audioSrc = (id) => '/api/music/audio?id=' + encodeURIComponent(id) + '&t=' + Date.now();
 
   const loadSource = (id) => {
     // 切歌会触发一次 pause，别让它把“正在播放/需要登录”的提示覆盖掉
@@ -156,7 +156,8 @@
     document.body.classList.toggle('is-playing', playing);
     playBtn.setAttribute('aria-label', playing ? '暂停' : '播放');
     if (playing) {
-      setHint(platformUser ? '正在播放 · 使用你的网易云会话' : '正在播放 · 来自网易云公开曲库');
+      if (current && current.fee > 0) setHint('正在播放 VIP 试听片段 · 完整播放待平台授权');
+      else setHint('正在播放 · 来自网易云公开曲库');
     }
   };
 
@@ -193,7 +194,9 @@
     currentIndex = index;
     titleEl.textContent = track.title;
     artistEl.textContent = track.artist || '未知艺术家';
-    sourceEl.textContent = '网易云 · ' + (track.album || '公开曲库');
+    sourceEl.textContent = track.fee > 0
+      ? '网易云 · VIP 试听片段'
+      : '网易云 · ' + (track.album || '公开曲库');
     setCover(track.cover || FALLBACK_COVER);
     curEl.textContent = '00:00';
     durEl.textContent = fmt(track.duration);
@@ -207,7 +210,9 @@
     if (!lyricsPanel.hidden) panelTitle.textContent = '歌词 · ' + track.title;
 
     if (track.fee > 0) {
-      setHint(platformUser ? 'VIP 曲目 · 已用你的网易云会话尝试播放' : 'VIP 曲目需要先登录网易云账号 · 点右上角「平台接入」', !platformUser);
+      setHint(platformUser
+        ? 'VIP 试听片段 · 已登录，完整播放待平台授权'
+        : 'VIP 试听片段 · 完整播放需平台授权', !platformUser);
     } else {
       setHint('轻触播放 · 这首来自网易云公开曲库');
     }
@@ -216,11 +221,6 @@
 
   const playAudio = async () => {
     if (!current) return;
-    if (current.fee > 0 && !platformUser) {
-      setHint('VIP 曲目需要先登录网易云账号 · 点右上角「平台接入」', true);
-      document.body.classList.remove('is-playing');
-      return;
-    }
     try {
       ensureAudioGraph();
       const playPromise = audio.play();
@@ -229,7 +229,7 @@
     } catch (err) {
       document.body.classList.remove('is-playing');
       if (current.fee > 0) {
-        setHint(platformUser ? '这首 VIP 曲目暂时没有可用音源，换一首试试' : 'VIP 曲目需要先登录网易云账号', true);
+        setHint('VIP 试听片段暂时不可用，换一首试试', true);
       } else {
         setHint('这首歌暂时不能播放，换一首试试', true);
       }
@@ -414,7 +414,9 @@
       if (songs.length) {
         const vipCount = songs.filter((s) => Number(s.fee) > 0).length;
         if (vipCount === songs.length) {
-          setHint('找到 ' + songs.length + ' 首 VIP 曲目 · 登录网易云后可尝试播放', true);
+          setHint('找到 ' + songs.length + ' 首 VIP 曲目 · 可试听片段', true);
+        } else if (vipCount > 0) {
+          setHint('找到 ' + songs.length + ' 首曲目 · VIP 曲目提供试听片段');
         } else {
           setHint('找到 ' + songs.length + ' 首曲目，轻触列表试听');
         }
@@ -564,8 +566,8 @@
   audio.addEventListener('error', () => {
     document.body.classList.remove('is-playing');
     stopSpectrum();
-    if (current && current.fee > 0 && !platformUser) {
-      setHint('VIP 曲目需要先登录网易云账号 · 点右上角「平台接入」', true);
+    if (current && current.fee > 0) {
+      setHint('VIP 试听片段暂时不可用，换一首试试', true);
     } else {
       setHint('这首歌暂时没有可用音源，换一首试试', true);
     }
@@ -919,12 +921,6 @@
       if (data.status === 'ok') {
         setPlatformUser(data.user);
         setHint('网易云已登录 · 凭证保存在服务端');
-        if (current && current.fee > 0) {
-          const wasPlaying = !audio.paused;
-          audio.pause();
-          loadSource(current.id);
-          if (wasPlaying) playAudio();
-        }
         return;
       }
       if (data.status === 'scanned') {
