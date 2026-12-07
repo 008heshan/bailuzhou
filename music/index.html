@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#070a10">
 <link rel="canonical" href="https://bailuzhou.top/music/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23070a10'/%3E%3Ccircle cx='50' cy='50' r='22' fill='none' stroke='%23d8b26b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23d8b26b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/music/music.css?v=4e2de3a682a75c7d">
+<link rel="stylesheet" href="/music/music.css?v=f8af79a420d9d401">
 <link rel="prefetch" href="/music/qrcode.min.js">
 </head>
 <body class="music-page">
@@ -230,19 +230,58 @@
   <div class="eq-backdrop" data-eq-close></div>
   <div class="eq-card" role="dialog" aria-modal="true" aria-labelledby="eqTitle">
     <button class="platform-close" type="button" data-eq-close aria-label="关闭">×</button>
-    <p class="platform-kicker">EQUALIZER / 6 BAND</p>
-    <h2 id="eqTitle">均衡器</h2>
-    <p class="eq-intro">实时作用于播放和频谱，设置保存在本机。</p>
-    <div class="eq-presets" id="eqPresets"></div>
-    <div class="eq-bands" id="eqBands"></div>
-    <div class="eq-foot">
-      <button class="eq-reset" id="eqReset" type="button">重置</button>
+    <div class="eq-head">
+      <div>
+        <p class="platform-kicker">EQUALIZER / 10 BAND</p>
+        <h2 id="eqTitle">均衡器</h2>
+      </div>
+      <label class="eq-switch">
+        <span>正在使用：均衡器</span>
+        <input type="checkbox" id="eqEnabled" checked>
+        <i aria-hidden="true"></i>
+      </label>
+    </div>
+    <div class="eq-toolbar">
+      <label class="eq-select-wrap">
+        <span>均衡器</span>
+        <select class="eq-select" id="eqPresetSelect" aria-label="均衡器预设">
+          <option value="custom">自定义</option>
+          <option value="flat">平坦</option>
+          <option value="pop">流行</option>
+          <option value="rock">摇滚</option>
+          <option value="vocal">人声</option>
+          <option value="bass">低音</option>
+          <option value="treble">高音</option>
+        </select>
+      </label>
+      <button class="eq-save" id="eqSave" type="button">保存</button>
       <span class="eq-note" id="eqNote">平坦</span>
-      <button class="eq-done" type="button" data-eq-close>完成</button>
+    </div>
+    <div class="eq-scale">
+      <div class="eq-db" aria-hidden="true"><span>+12dB</span><span>0dB</span><span>-12dB</span></div>
+      <div class="eq-bands" id="eqBands"></div>
+    </div>
+    <div class="eq-boost-head">
+      <span>增强音效</span>
+      <button class="eq-reset" id="eqReset" type="button">重置</button>
+    </div>
+    <div class="eq-boosts">
+      <label class="eq-boost">
+        <span>低音</span>
+        <i>-</i>
+        <input type="range" id="eqBass" min="-12" max="12" step="1" value="0" aria-label="低音增强">
+        <i>+</i>
+      </label>
+      <label class="eq-boost">
+        <span>高音</span>
+        <i>-</i>
+        <input type="range" id="eqTreble" min="-12" max="12" step="1" value="0" aria-label="高音增强">
+        <i>+</i>
+      </label>
     </div>
   </div>
 </div>
 
-<script src="/music/music.js?v=4e2de3a682a75c7d" defer></script>
+<script src="/music/music.js?v=f8af79a420d9d401" defer></script>
 </body>
 </html>

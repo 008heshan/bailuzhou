@@ -65,9 +65,14 @@
   const modeLabel = $('#modeLabel');
   const eqBtn = $('#eqBtn');
   const eqModal = $('#eqModal');
-  const eqPresets = $('#eqPresets');
+  const eqCard = eqModal.querySelector('.eq-card');
+  const eqEnabledInput = $('#eqEnabled');
+  const eqPresetSelect = $('#eqPresetSelect');
+  const eqSave = $('#eqSave');
   const eqBands = $('#eqBands');
   const eqReset = $('#eqReset');
+  const eqBassInput = $('#eqBass');
+  const eqTrebleInput = $('#eqTreble');
   const eqNote = $('#eqNote');
 
   const DEMO = [
@@ -87,21 +92,25 @@
   ];
 
   const EQ_BANDS = [
-    { f: 60, label: '60' },
-    { f: 170, label: '170' },
-    { f: 350, label: '350' },
+    { f: 31, label: '31' },
+    { f: 63, label: '63' },
+    { f: 125, label: '125' },
+    { f: 250, label: '250' },
+    { f: 500, label: '500' },
     { f: 1000, label: '1k' },
-    { f: 3500, label: '3.5k' },
-    { f: 10000, label: '10k' },
+    { f: 2000, label: '2k' },
+    { f: 4000, label: '4k' },
+    { f: 8000, label: '8k' },
+    { f: 16000, label: '16k' },
   ];
 
   const EQ_PRESETS = [
-    { id: 'flat', label: '平坦', gains: [0, 0, 0, 0, 0, 0] },
-    { id: 'pop', label: '流行', gains: [2, 1, 0, 1, 2, 2] },
-    { id: 'rock', label: '摇滚', gains: [4, 2, -1, 2, 4, 5] },
-    { id: 'vocal', label: '人声', gains: [-2, 0, 2, 4, 3, 1] },
-    { id: 'bass', label: '低音', gains: [6, 4, 1, 0, 0, -1] },
-    { id: 'treble', label: '高音', gains: [-1, 0, 0, 1, 3, 6] },
+    { id: 'flat', label: '平坦', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { id: 'pop', label: '流行', gains: [1, 2, 2, 1, 0, 0, 1, 2, 2, 1] },
+    { id: 'rock', label: '摇滚', gains: [3, 3, 2, 0, -1, -1, 1, 2, 3, 3] },
+    { id: 'vocal', label: '人声', gains: [-2, -1, 1, 3, 4, 4, 3, 2, 1, 0] },
+    { id: 'bass', label: '低音', gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] },
+    { id: 'treble', label: '高音', gains: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
   ];
 
   const FALLBACK_COVER = 'data:image/svg+xml,' + encodeURIComponent(
@@ -176,13 +185,22 @@
   const spectrumLevels = new Array(28).fill(0);
 
   let eqGains = EQ_BANDS.map(() => 0);
+  let eqBass = 0;
+  let eqTreble = 0;
+  let eqEnabled = true;
   try {
     const raw = JSON.parse(localStorage.getItem('bz:music:eq') || '[]');
     if (Array.isArray(raw) && raw.length === EQ_BANDS.length) {
       eqGains = raw.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)));
     }
+    const boost = JSON.parse(localStorage.getItem('bz:music:eqBoost') || '{}');
+    eqBass = Math.max(-12, Math.min(12, Number(boost && boost.bass) || 0));
+    eqTreble = Math.max(-12, Math.min(12, Number(boost && boost.treble) || 0));
+    eqEnabled = localStorage.getItem('bz:music:eqEnabled') !== '0';
   } catch (e) { /* 隐私模式 */ }
   let eqFilters = [];
+  let eqBassFilter = null;
+  let eqTrebleFilter = null;
 
   let seeking = false;
   let seekRatio = 0;
@@ -952,15 +970,27 @@
         const filter = audioCtx.createBiquadFilter();
         filter.type = i === 0 ? 'lowshelf' : (i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking');
         filter.frequency.value = band.f;
-        filter.Q.value = 1.1;
-        filter.gain.value = eqGains[i];
+        filter.Q.value = 1.0;
+        filter.gain.value = eqEnabled ? eqGains[i] : 0;
         return filter;
       });
+      eqBassFilter = audioCtx.createBiquadFilter();
+      eqBassFilter.type = 'lowshelf';
+      eqBassFilter.frequency.value = 120;
+      eqBassFilter.gain.value = eqEnabled ? eqBass : 0;
+      eqTrebleFilter = audioCtx.createBiquadFilter();
+      eqTrebleFilter.type = 'highshelf';
+      eqTrebleFilter.frequency.value = 6000;
+      eqTrebleFilter.gain.value = eqEnabled ? eqTreble : 0;
       let node = sourceNode;
       eqFilters.forEach((filter) => {
         node.connect(filter);
         node = filter;
       });
+      node.connect(eqBassFilter);
+      node = eqBassFilter;
+      node.connect(eqTrebleFilter);
+      node = eqTrebleFilter;
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.35;
@@ -974,6 +1004,8 @@
       analyser = null;
       sourceNode = null;
       eqFilters = [];
+      eqBassFilter = null;
+      eqTrebleFilter = null;
       enableFallbackSpectrum();
       return false;
     }
@@ -1238,53 +1270,52 @@
   /* ---------- 均衡器 ---------- */
   const formatGain = (v) => (v > 0 ? '+' : '') + v;
 
+  const persistEq = () => {
+    try {
+      localStorage.setItem('bz:music:eq', JSON.stringify(eqGains));
+      localStorage.setItem('bz:music:eqBoost', JSON.stringify({ bass: eqBass, treble: eqTreble }));
+      localStorage.setItem('bz:music:eqEnabled', eqEnabled ? '1' : '0');
+    } catch (e) { /* 隐私模式 */ }
+  };
+
   const updateEqUI = () => {
     eqBands.querySelectorAll('input[type="range"]').forEach((input, i) => {
       input.value = String(eqGains[i]);
-      const label = input.parentElement.querySelector('.eq-gain');
-      if (label) label.textContent = formatGain(eqGains[i]);
+      input.setAttribute('aria-valuetext', formatGain(eqGains[i]) + ' dB');
+      input.title = EQ_BANDS[i].label + ' Hz · ' + formatGain(eqGains[i]) + ' dB';
     });
-    const custom = eqGains.some((v) => v !== 0);
-    eqNote.textContent = custom ? '自定义' : '平坦';
-    eqBtn.classList.toggle('is-on', custom);
-    eqPresets.querySelectorAll('.eq-preset').forEach((btn, i) => {
-      const preset = EQ_PRESETS[i];
-      const active = preset && preset.gains.every((v, idx) => v === eqGains[idx]);
-      btn.classList.toggle('is-active', active);
-    });
+    eqBassInput.value = String(eqBass);
+    eqTrebleInput.value = String(eqTreble);
+    eqEnabledInput.checked = eqEnabled;
+    const preset = EQ_PRESETS.find((p) => p.gains.every((v, i) => v === eqGains[i]));
+    eqPresetSelect.value = preset ? preset.id : 'custom';
+    const changed = (!preset || preset.id !== 'flat') || eqBass !== 0 || eqTreble !== 0;
+    eqNote.textContent = !eqEnabled ? '已关闭' : (preset ? preset.label : '自定义');
+    eqCard.classList.toggle('is-off', !eqEnabled);
+    eqBtn.classList.toggle('is-on', eqEnabled && changed);
   };
 
   const applyEq = () => {
-    if (audioCtx && eqFilters.length) {
+    if (audioCtx) {
       eqFilters.forEach((filter, i) => {
-        try { filter.gain.setValueAtTime(eqGains[i], audioCtx.currentTime); } catch (e) { /* ignore */ }
+        try { filter.gain.setValueAtTime(eqEnabled ? eqGains[i] : 0, audioCtx.currentTime); } catch (e) { /* ignore */ }
       });
+      if (eqBassFilter) {
+        try { eqBassFilter.gain.setValueAtTime(eqEnabled ? eqBass : 0, audioCtx.currentTime); } catch (e) { /* ignore */ }
+      }
+      if (eqTrebleFilter) {
+        try { eqTrebleFilter.gain.setValueAtTime(eqEnabled ? eqTreble : 0, audioCtx.currentTime); } catch (e) { /* ignore */ }
+      }
     }
-    try { localStorage.setItem('bz:music:eq', JSON.stringify(eqGains)); } catch (e) { /* 隐私模式 */ }
+    persistEq();
     updateEqUI();
   };
 
   const buildEqUI = () => {
-    eqPresets.replaceChildren();
-    EQ_PRESETS.forEach((preset) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'eq-preset';
-      btn.textContent = preset.label;
-      btn.addEventListener('click', () => {
-        eqGains = preset.gains.slice();
-        applyEq();
-      });
-      eqPresets.appendChild(btn);
-    });
-
     eqBands.replaceChildren();
     EQ_BANDS.forEach((band, i) => {
       const wrap = document.createElement('div');
       wrap.className = 'eq-band';
-      const label = document.createElement('label');
-      label.textContent = band.label;
-      label.htmlFor = 'eqBand' + i;
       const input = document.createElement('input');
       input.type = 'range';
       input.min = '-12';
@@ -1293,16 +1324,55 @@
       input.id = 'eqBand' + i;
       input.value = String(eqGains[i]);
       input.setAttribute('aria-label', band.label + ' Hz 增益');
-      const gain = document.createElement('span');
-      gain.className = 'eq-gain';
-      gain.textContent = formatGain(eqGains[i]);
+      const label = document.createElement('label');
+      label.htmlFor = input.id;
+      label.textContent = band.label;
       input.addEventListener('input', () => {
         eqGains[i] = Number(input.value);
+        eqPresetSelect.value = 'custom';
         applyEq();
       });
-      wrap.append(label, input, gain);
+      wrap.append(input, label);
       eqBands.appendChild(wrap);
     });
+
+    eqPresetSelect.addEventListener('change', () => {
+      const preset = EQ_PRESETS.find((p) => p.id === eqPresetSelect.value);
+      if (!preset) {
+        updateEqUI();
+        return;
+      }
+      eqGains = preset.gains.slice();
+      applyEq();
+    });
+
+    eqEnabledInput.addEventListener('change', () => {
+      eqEnabled = eqEnabledInput.checked;
+      applyEq();
+    });
+
+    eqBassInput.addEventListener('input', () => {
+      eqBass = Number(eqBassInput.value);
+      applyEq();
+    });
+    eqTrebleInput.addEventListener('input', () => {
+      eqTreble = Number(eqTrebleInput.value);
+      applyEq();
+    });
+
+    let saveTimer = 0;
+    eqSave.addEventListener('click', () => {
+      persistEq();
+      eqSave.textContent = '已保存';
+      eqSave.classList.add('is-saved');
+      clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => {
+        eqSave.textContent = '保存';
+        eqSave.classList.remove('is-saved');
+      }, 1400);
+      setHint('均衡器设置已保存');
+    });
+
     updateEqUI();
   };
 
@@ -1322,6 +1392,9 @@
   eqBtn.addEventListener('click', openEq);
   eqReset.addEventListener('click', () => {
     eqGains = EQ_BANDS.map(() => 0);
+    eqBass = 0;
+    eqTreble = 0;
+    eqEnabled = true;
     applyEq();
   });
   eqModal.querySelectorAll('[data-eq-close]').forEach((el) => el.addEventListener('click', closeEq));
@@ -1445,11 +1518,15 @@
         if (!qrErrorRetry) {
           // 网易云偶尔会在 803 后再补一次 cookie，给它一次机会
           qrErrorRetry = 1;
-          qrStatus.textContent = '已扫码，正在确认登录…';
+          qrStatus.textContent = data.message === 'no_cookie'
+            ? '已扫码，正在同步登录凭证…'
+            : '已扫码，正在确认登录…';
           qrTimer = window.setTimeout(pollQr, 900);
           return;
         }
-        qrStatus.textContent = '登录没有完成，刷新二维码再试。';
+        qrStatus.textContent = data.message === 'no_cookie'
+          ? '登录凭证没有同步，请刷新二维码再扫一次。'
+          : '登录没有完成，刷新二维码再试。';
         qrRefresh.hidden = false;
         qrKey = '';
         return;
