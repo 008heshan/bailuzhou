@@ -169,6 +169,7 @@
   let qrLibPromise = null;
   let qrPrefetch = null;
   let qrPrefetchPromise = null;
+  let qrToken = '';
 
   let lyricLines = [];
   let lyricIndex = -1;
@@ -1449,7 +1450,7 @@
       signal: AbortSignal.timeout(8000),
     });
     if (!data || !data.key || !data.url) throw new Error('no_key');
-    return { key: data.key, url: data.url, ts: Date.now() };
+    return { key: data.key, url: data.url, token: data.token || '', ts: Date.now() };
   };
 
   const prefetchQr = () => {
@@ -1468,6 +1469,7 @@
     clearTimeout(qrTimer);
     qrTimer = 0;
     qrKey = '';
+    qrToken = '';
     qrErrorRetry = 0;
   };
 
@@ -1497,10 +1499,12 @@
     if (!qrKey || platformModal.hidden) return;
     const key = qrKey;
     try {
-      const data = await fetchJson('/api/music/auth/netease/qr-status?key=' + encodeURIComponent(key), {
+      const tokenQuery = qrToken ? '&token=' + encodeURIComponent(qrToken) : '';
+      const data = await fetchJson('/api/music/auth/netease/qr-status?key=' + encodeURIComponent(key) + tokenQuery, {
         signal: AbortSignal.timeout(8000),
       });
       if (qrKey !== key) return;
+      if (data && data.token) qrToken = data.token;
 
       if (data.status === 'ok') {
         setPlatformUser(data.user);
@@ -1562,6 +1566,7 @@
       if (!data || !data.key || !data.url) throw new Error('no_key');
       qrPrefetch = null;
       qrKey = data.key;
+      qrToken = data.token || '';
       renderQr(data.url);
       qrStatus.textContent = '打开网易云音乐 App，扫一扫登录';
       qrTimer = window.setTimeout(pollQr, 700);

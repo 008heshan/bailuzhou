@@ -6,6 +6,7 @@ import {
   buildCookieJar,
   mergeCookieHeaders,
   readQrSession,
+  open,
   seal,
   sessionCookie,
   qrSessionCookie,
@@ -13,19 +14,29 @@ import {
   publicUser,
 } from '../../_lib/session.js';
 
-const qrCookieHeader = async (jar, env) => {
-  if (!jar) return {};
+const sealQr = async (jar, env) => {
+  if (!jar) return { token: '', headers: {} };
   const token = await seal({ cookie: jar, exp: Date.now() + 5 * 60 * 1000 }, env);
-  return { 'set-cookie': qrSessionCookie(token) };
+  return { token, headers: { 'set-cookie': qrSessionCookie(token) } };
 };
 
 export async function onRequestGet({ request, env }) {
-  const key = (new URL(request.url).searchParams.get('key') || '').trim();
+  const params = new URL(request.url).searchParams;
+  const key = (params.get('key') || '').trim();
+  const tokenParam = (params.get('token') || '').trim();
   if (!/^[a-f0-9-]{16,64}$/i.test(key)) {
     return json({ status: 'error', message: 'bad_key' }, 400);
   }
 
-  const qrSession = await readQrSession(request, env);
+  let qrSession = null;
+  if (tokenParam) {
+    const decoded = await open(tokenParam, env);
+    if (decoded && typeof decoded.cookie === 'string' && decoded.cookie && decoded.exp > Date.now()) {
+      qrSession = decoded;
+    }
+  }
+  if (!qrSession) qrSession = await readQrSession(request, env);
+
   let jar = (qrSession && qrSession.cookie) || '';
   const url = 'https://music.163.com/api/login/qrcode/client/login?key=' + encodeURIComponent(key) + '&type=1';
 
@@ -48,7 +59,8 @@ export async function onRequestGet({ request, env }) {
   if (code === 800) return json({ status: 'expired' });
 
   if (code === 801 || code === 802) {
-    return json({ status: code === 802 ? 'scanned' : 'waiting' }, 200, await qrCookieHeader(jar, env));
+    const sealed = await sealQr(jar, env);
+    return json({ status: code === 802 ? 'scanned' : 'waiting', token: sealed.token }, 200, sealed.headers);
   }
 
   if (code === 803) {
@@ -70,7 +82,8 @@ export async function onRequestGet({ request, env }) {
     }
 
     if (!/(^|;\s*)MUSIC_U=/.test(jar)) {
-      return json({ status: 'error', message: 'no_cookie', code }, 502, await qrCookieHeader(jar, env));
+      const sealed = await sealQr(jar, env);
+      return json({ status: 'error', message: 'no_cookie', code, token: sealed.token }, 502, sealed.headers);
     }
 
     // 只把有用的平台 cookie 放回会话，减小 cookie 体积

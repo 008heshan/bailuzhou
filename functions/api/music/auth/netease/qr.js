@@ -21,14 +21,16 @@ const create = async (env) => {
     // 把 unikey 阶段拿到的临时 cookie 罐加密存起来，轮询时继续带上
     const jar = buildCookieJar(getSetCookies(res.headers));
     const headers = {};
+    let token = '';
     if (jar) {
-      const token = await seal({ cookie: jar, exp: Date.now() + 5 * 60 * 1000 }, env);
+      token = await seal({ cookie: jar, exp: Date.now() + 5 * 60 * 1000 }, env);
       headers['set-cookie'] = qrSessionCookie(token);
     }
 
     return json({
       key: data.unikey,
       url: 'https://music.163.com/login?codekey=' + encodeURIComponent(data.unikey),
+      token,
     }, 200, headers);
   } catch (e) {
     return json({ error: 'upstream' }, 502);
