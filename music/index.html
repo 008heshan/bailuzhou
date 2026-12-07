@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#070a10">
 <link rel="canonical" href="https://bailuzhou.top/music/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23070a10'/%3E%3Ccircle cx='50' cy='50' r='22' fill='none' stroke='%23d8b26b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23d8b26b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/music/music.css?v=20370f87">
+<link rel="stylesheet" href="/music/music.css?v=f4ead409">
 </head>
 <body class="music-page">
 
@@ -27,13 +27,14 @@
     <span class="m-brand-sub">MUSIC / 唱片室</span>
   </div>
   <div class="m-tools">
-    <form class="m-search" id="searchForm" role="search">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg>
-      <input id="searchInput" type="search" placeholder="搜索网易云曲库" autocomplete="off" aria-label="搜索网易云曲库">
-      <button class="m-search-clear" id="searchClear" type="button" aria-label="清除搜索" hidden>×</button>
-      <button class="m-search-go" type="submit" aria-label="搜索">搜索</button>
-    </form>
-    <button class="m-platform" id="platformBtn" type="button"><span class="dot" aria-hidden="true"></span>平台接入</button>
+    <div class="m-search" id="searchShell">
+      <form class="m-search-form" id="searchForm" role="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索网易云曲库" autocomplete="off" aria-label="搜索网易云曲库">
+        <button class="m-search-clear" id="searchClear" type="button" aria-label="清除搜索" hidden>×</button>
+      </form>
+    </div>
+    <button class="m-platform" id="platformBtn" type="button"><span class="dot" aria-hidden="true"></span><span id="platformBtnText">平台接入</span></button>
   </div>
 </header>
 
@@ -65,9 +66,11 @@
       <div class="deck-info">
         <div class="deck-meta">
           <span>SIDE A</span><i aria-hidden="true"></i><span id="sourceLabel">网易云 · 公开曲库</span>
+          <button class="deck-lyrics-btn" id="openLyricsBtn" type="button">歌词</button>
         </div>
         <h2 id="trackTitle">我想（正式版）</h2>
         <p class="deck-artist" id="trackArtist">法老 / 泠风</p>
+        <p class="now-lyric" id="nowLyric">轻触唱片播放，歌词会跟着走。</p>
 
         <div class="seek">
           <span id="curTime">00:00</span>
@@ -88,17 +91,20 @@
           <button class="ctrl" id="nextBtn" type="button" aria-label="下一首">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
           </button>
-          <button class="ctrl mute" id="muteBtn" type="button" aria-label="静音">
-            <svg class="ico-vol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5a4 4 0 010 5M19.5 7a7.5 7.5 0 010 10" stroke-linecap="round"/></svg>
-            <svg class="ico-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6" stroke-linecap="round"/></svg>
-          </button>
+          <div class="volume">
+            <button class="ctrl mute" id="muteBtn" type="button" aria-label="静音">
+              <svg class="ico-vol" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5a4 4 0 010 5M19.5 7a7.5 7.5 0 010 10" stroke-linecap="round"/></svg>
+              <svg class="ico-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6" stroke-linecap="round"/></svg>
+            </button>
+            <input class="volume-range" id="volumeRange" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
+          </div>
         </div>
 
         <p class="deck-hint" id="deckHint" aria-live="polite">轻触唱片开始 · 免费曲目可直接试听</p>
       </div>
     </section>
 
-    <section class="m-panel" aria-label="播放列表">
+    <section class="m-panel" aria-label="播放列表与歌词">
       <div class="panel-head">
         <div>
           <p class="panel-kicker">QUEUE</p>
@@ -110,15 +116,30 @@
         </div>
       </div>
 
-      <div class="tracklist" id="trackList"></div>
-      <div class="panel-empty" id="panelEmpty" hidden>
-        <span aria-hidden="true">♪</span>
-        <p>没有找到相关曲目，换个关键词试试。</p>
+      <div class="panel-tabs" role="tablist" aria-label="播放列表与歌词">
+        <button class="panel-tab is-active" id="tabQueue" type="button" role="tab" aria-selected="true" aria-controls="trackList" data-panel-tab="queue">播放列表</button>
+        <button class="panel-tab" id="tabLyrics" type="button" role="tab" aria-selected="false" aria-controls="lyricsPanel" data-panel-tab="lyrics">歌词</button>
+      </div>
+
+      <div class="panel-body">
+        <div class="tracklist" id="trackList" role="tabpanel" aria-labelledby="tabQueue"></div>
+
+        <div class="lyrics-panel" id="lyricsPanel" role="tabpanel" aria-labelledby="tabLyrics" hidden>
+          <div class="lyrics-scroll" id="lyricsScroll">
+            <div class="lyrics-lines" id="lyricsLines"></div>
+          </div>
+          <p class="lyrics-empty" id="lyricsEmpty">正在加载歌词…</p>
+        </div>
+
+        <div class="panel-empty" id="panelEmpty" hidden>
+          <span aria-hidden="true">♪</span>
+          <p>没有找到相关曲目，换个关键词试试。</p>
+        </div>
       </div>
 
       <div class="panel-foot">
-        <p>公开曲库模式 · 免费曲目可直接播放；VIP 歌曲需平台账号。</p>
-        <button id="platformFoot" type="button">了解接入状态</button>
+        <p>公开曲库试听 · 登录网易云后可尝试 VIP 曲目。</p>
+        <button id="platformFoot" type="button">平台登录</button>
       </div>
     </section>
   </div>
@@ -129,39 +150,65 @@
   <span><a href="/">回到主站</a><i aria-hidden="true">·</i><a href="/help/">求助站</a></span>
 </footer>
 
-<audio id="audio" preload="none" playsinline></audio>
+<audio id="audio" preload="none" playsinline crossorigin="anonymous"></audio>
 
 <div class="platform-modal" id="platformModal" hidden>
   <div class="platform-backdrop" data-close></div>
   <div class="platform-card" role="dialog" aria-modal="true" aria-labelledby="platformTitle">
     <button class="platform-close" type="button" data-close aria-label="关闭">×</button>
-    <p class="platform-kicker">PLATFORM / ACCESS</p>
-    <h2 id="platformTitle">平台接入状态</h2>
-    <p class="platform-intro">这个唱片室不接管你的平台账号，只读取公开曲库。登录、VIP 和个人歌单暂时没有开启。</p>
+    <p class="platform-kicker">PLATFORM / SIGN IN</p>
+    <h2 id="platformTitle">平台账号</h2>
+    <p class="platform-intro">登录由本站后端向平台发起：二维码状态、凭证校验都在服务端完成，凭证写入 HttpOnly 会话，前端脚本读不到。</p>
 
     <div class="platform-row is-on">
-      <div class="platform-mark netease">云</div>
-      <div>
+      <span class="platform-mark"><img src="/music/logos/netease.svg" alt="" width="24" height="24"></span>
+      <div class="platform-body">
         <b>网易云音乐</b>
-        <small>公开搜索 · 免费曲目试听</small>
+        <small>公开搜索 · 免费试听 · 官方扫码登录</small>
       </div>
-      <span class="platform-state">已接入</span>
+      <button class="platform-action" id="neteaseLoginBtn" type="button">扫码登录</button>
+    </div>
+
+    <div class="platform-session" id="neteaseSession" hidden>
+      <img class="platform-avatar" id="neteaseAvatar" alt="" width="38" height="38">
+      <div class="platform-body">
+        <b id="neteaseName">已登录</b>
+        <small id="neteaseMeta">凭证已保存在服务端</small>
+      </div>
+      <button class="platform-action is-ghost" id="neteaseLogout" type="button">退出</button>
+    </div>
+
+    <div class="qr-panel" id="qrPanel" hidden>
+      <div class="qr-box" id="qrBox"></div>
+      <div class="qr-copy">
+        <p class="qr-status" id="qrStatus" aria-live="polite">正在生成二维码…</p>
+        <button class="qr-refresh" id="qrRefresh" type="button" hidden>刷新二维码</button>
+      </div>
     </div>
 
     <div class="platform-row">
-      <div class="platform-mark qq">Q</div>
-      <div>
+      <span class="platform-mark"><img src="/music/logos/qqmusic.png" alt="" width="24" height="24"></span>
+      <div class="platform-body">
         <b>QQ 音乐</b>
-        <small>需要商务授权或服务端代理</small>
+        <small>需要 QQ 互联授权，暂未开放登录</small>
       </div>
       <span class="platform-state">待接入</span>
     </div>
 
-    <p class="platform-note">当前不保存任何登录 Cookie。VIP 曲目、个人歌单与扫码登录需要额外的服务端授权，等平台方案稳定后再开放。</p>
+    <div class="platform-row">
+      <span class="platform-mark"><img src="/music/logos/sogou.svg" alt="" width="24" height="24"></span>
+      <div class="platform-body">
+        <b>搜狗音乐</b>
+        <small>曲库与账号体系待平台授权</small>
+      </div>
+      <span class="platform-state">待接入</span>
+    </div>
+
+    <p class="platform-note">网易云登录使用官方扫码接口：二维码由后端生成，轮询和账号校验也在后端完成；成功后才写入加密会话，退出即清除。QQ 音乐、搜狗音乐需要平台开放授权，当前不接收密码，也不保存任何 Cookie。</p>
     <a class="platform-link" href="https://music.163.com/" target="_blank" rel="noopener noreferrer">去网易云网页版 ↗</a>
   </div>
 </div>
 
-<script src="/music/music.js?v=20370f87" defer></script>
+<script src="/music/music.js?v=f4ead409" defer></script>
 </body>
 </html>

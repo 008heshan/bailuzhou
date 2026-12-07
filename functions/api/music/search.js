@@ -3,11 +3,11 @@ const HEADERS = {
   referer: 'https://music.163.com/',
 };
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
+const json = (data, status = 200, cache = 'no-store') => new Response(JSON.stringify(data), {
   status,
   headers: {
     'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'public, max-age=300',
+    'cache-control': cache,
   },
 });
 
@@ -35,12 +35,14 @@ export async function onRequestGet({ request, waitUntil }) {
   }
 
   const enc = encodeURIComponent(q);
+  let upstreamFailed = false;
 
   // 旧版接口在多数边缘节点可用
   let data = await readJson(
     'https://music.163.com/api/search/get?s=' + enc + '&type=1&limit=12&offset=0',
     { headers: HEADERS }
   );
+  upstreamFailed = !data;
   let raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
 
   // 旧版接口被限流时，退到 cloudsearch
@@ -53,10 +55,14 @@ export async function onRequestGet({ request, waitUntil }) {
         body: 's=' + enc + '&type=1&limit=12&offset=0',
       }
     );
+    upstreamFailed = !data;
     raw = Array.isArray(data?.result?.songs) ? data.result.songs.slice(0, 12) : [];
   }
 
-  if (!raw.length) return json({ songs: [] });
+  // 空结果不写浏览器缓存，避免一次限流后五分钟都显示“没找到”
+  if (!raw.length) {
+    return json({ songs: [], upstream: upstreamFailed ? 'error' : 'empty' });
+  }
 
   const covers = {};
   raw.forEach((song) => {
@@ -96,7 +102,7 @@ export async function onRequestGet({ request, waitUntil }) {
     };
   });
 
-  const response = json({ songs });
+  const response = json({ songs, upstream: 'ok' }, 200, 'public, max-age=300');
   if (songs.length && cache && typeof waitUntil === 'function') {
     waitUntil(cache.put(cacheKey, response.clone()));
   }

@@ -12,6 +12,7 @@
     "/music/*.css",
     "/music/*.js",
     "/music/covers/*",
+    "/music/logos/*",
     "/supabase/*",
     "/scripts/*",
     "/*.xml",
