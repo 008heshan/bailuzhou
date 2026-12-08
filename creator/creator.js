@@ -5,6 +5,36 @@
 (() => {
   'use strict';
 
+  const reportError = (message, stack) => {
+    try {
+      const payload = JSON.stringify({
+        message: String(message || '').slice(0, 500),
+        stack: String(stack || '').slice(0, 2000),
+        url: location.href,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/log', new Blob([payload], { type: 'application/json' }));
+        return;
+      }
+      fetch('/api/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) { /* 静默 */ }
+  };
+  window.addEventListener('error', (e) => {
+    if (e && e.message) reportError(e.message, e.error && e.error.stack);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e && e.reason;
+    reportError(
+      'unhandledrejection: ' + String((reason && reason.message) || reason || 'unknown'),
+      reason && reason.stack
+    );
+  });
+
   const stage = document.getElementById('skinStage');
   const canvas = document.getElementById('skinCanvas');
   if (!stage || !canvas) return;
@@ -65,13 +95,39 @@
     }
   };
 
-  requestAnimationFrame(() => {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', boot, { once: true });
-    } else {
-      boot();
+  const bundle = (document.querySelector('meta[name="skin-bundle"]') || {}).content
+    || '/assets/skinview3d.bundle.js';
+  const loadBundle = () => new Promise((resolve, reject) => {
+    if (window.skinview3d && window.skinview3d.SkinViewer) {
+      resolve();
+      return;
     }
+    const script = document.createElement('script');
+    script.src = bundle;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('skinview3d-load-failed'));
+    document.head.appendChild(script);
   });
+  const start = () => {
+    loadBundle().then(() => {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
+      }
+    }).catch(() => stage.classList.add('is-fallback'));
+  };
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        start();
+      }
+    }, { rootMargin: '160px' });
+    observer.observe(stage);
+  } else {
+    start();
+  }
 })();
 
 /* ============================================================

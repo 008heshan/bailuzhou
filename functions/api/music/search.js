@@ -8,6 +8,7 @@ const HEADERS = {
 
 const LIMIT = 30;
 const CACHE_VERSION = 'v4';
+const https = (value) => String(value || '').replace(/^http:/, 'https:');
 
 const json = (data, status = 200, cache = 'no-store') => new Response(JSON.stringify(data), {
   status,
@@ -127,13 +128,15 @@ export async function onRequestGet({ request, waitUntil }) {
       id: song.id,
       name: song.name || '',
       artist: artists.map((a) => a.name).filter(Boolean).join(' / '),
+      artists: artists.map((a) => ({ name: String(a.name || ''), id: String(a.id || '') }))
+        .filter((a) => a.name),
       artistId: String((artists[0] && artists[0].id) || ''),
       album: album.name || '',
       albumId: String(album.id || ''),
       duration: Number(song.dt || song.duration || detail.dt || detail.duration) || 0,
       // 1 = VIP，4 = 付费专辑，8 = 免费低码率，不能把 8 当 VIP
       fee: Number(song.fee) || 0,
-      cover: covers[song.id] || '',
+      cover: https(covers[song.id] || ''),
       source: 'netease',
       mediaId: '',
     };

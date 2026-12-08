@@ -52,6 +52,26 @@ window.BZUpload = (() => {
     'image/gif': 'gif', 'image/avif': 'avif',
   };
 
+  /* 文件头校验：Content-Type 可以伪造，至少挡掉明显不对的文件 */
+  const sniff = async (file) => {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const text = (start, end) => String.fromCharCode.apply(null, head.slice(start, end));
+    switch (file.type) {
+      case 'image/png':
+        return head[0] === 0x89 && text(1, 4) === 'PNG';
+      case 'image/jpeg':
+        return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      case 'image/gif':
+        return text(0, 4) === 'GIF8';
+      case 'image/webp':
+        return text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP';
+      case 'image/avif':
+        return text(4, 8) === 'ftyp' && /avi[fs]/.test(text(8, 12));
+      default:
+        return false;
+    }
+  };
+
   /* 手机照片动辄七八兆，先按长边缩一下；动图和别的格式原样传 */
   async function shrink(file) {
     if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) return file;
@@ -99,6 +119,9 @@ window.BZUpload = (() => {
 
     // 先缩再称重：手机原图七八兆是常态，缩完往往就一二百 K
     const prepared = await shrink(file);
+    if (!(await sniff(prepared))) {
+      throw new Error('文件内容和图片格式不匹配');
+    }
     if (prepared.size > MAX_BYTES) {
       throw new Error('缩完还有 ' + (prepared.size / 1048576).toFixed(1) + 'MB，太大了');
     }

@@ -7,6 +7,7 @@ import {
   qqUser,
 } from '../../_lib/qq.js';
 import { createQqQrListener } from '../../_lib/qqmqtt.js';
+import { allowRequest, rateLimited } from '../../_lib/ratelimit.js';
 
 const encoder = new TextEncoder();
 
@@ -55,7 +56,10 @@ const completeLogin = async (payload, qrcodeId, env) => {
   return { user, token };
 };
 
-export async function onRequestPost({ env }) {
+export async function onRequestPost({ request, env }) {
+  if (!(await allowRequest(request, env, { bucket: 'qr:qq', limit: 6, windowMs: 60000 }))) {
+    return rateLimited(30);
+  }
   let qr;
   try {
     qr = await qqCreateQr();
@@ -119,6 +123,7 @@ export async function onRequestPost({ env }) {
       try {
         await listener.ready;
       } catch (e) {
+        console.error('[qq-qr] MQTT 通道连接失败');
         write({ status: 'error', message: 'connect_failed' });
         closed = true;
         try { controller.close(); } catch (err) { /* 已关闭 */ }
@@ -163,6 +168,7 @@ export async function onRequestPost({ env }) {
               write({ status: 'ok', user: result.user, token: result.token });
             } catch (e) {
               const message = e && e.message === 'no_cookie' ? 'no_cookie' : 'login_failed';
+              console.error('[qq-qr] 登录换票失败', message);
               write({ status: 'error', message });
             }
             finished = true;

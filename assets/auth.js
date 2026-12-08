@@ -185,7 +185,7 @@
     /* 忘记密码：发一封带重置链接的邮件，链接回到 /account/?reset=1 */
     async resetPassword(email) {
       await ensureClient();
-      const redirectTo = location.origin + '/account/?reset=1';
+      const redirectTo = location.origin + '/main/account/?reset=1';
       const { error } = await state.client.auth.resetPasswordForEmail(String(email).trim(), { redirectTo });
       if (error) throw new Error(friendly(error.message));
       return true;

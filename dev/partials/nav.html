@@ -1,0 +1,50 @@
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/main/">
+      <span class="mark">
+        <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span>白鹭洲</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <span class="nav-pill" aria-hidden="true"></span>
+      <a href="/main/about/"{{CUR_ABOUT}}>关于</a>
+      <a href="/main/history/"{{CUR_HISTORY}}>历史</a>
+      <a href="/main/members/"{{CUR_MEMBERS}}>成员</a>
+      <a href="/main/works/"{{CUR_WORKS}}>成果</a>
+      <a href="/main/community/"{{CUR_COMMUNITY}}>社区</a>
+      <div class="nav-more">
+        <button class="nav-more-btn" type="button" aria-haspopup="true" aria-expanded="false">
+          更多
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="nav-more-menu" hidden>
+          <a href="/music/"><b>音乐站</b><span>music</span></a>
+          <a href="/main/machines/"><b>机器坐标</b><span>machines</span></a>
+          <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer"><b>备货系统</b><span>litetrack</span></a>
+          <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer"><b>贡献商店</b><span>coin-admin</span></a>
+        </div>
+      </div>
+      <a class="nav-station" href="/help/" aria-label="进入副站：求助站"><span class="nav-station-dot" aria-hidden="true"></span>求助站</a>
+      <a class="nav-cta" href="/main/join/">加入</a>
+    </nav>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navDrawer" aria-label="展开导航">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-drawer" id="navDrawer">
+    <a href="/main/about/"{{CUR_ABOUT}}>关于</a>
+    <a href="/main/history/"{{CUR_HISTORY}}>历史</a>
+    <a href="/main/members/"{{CUR_MEMBERS}}>成员</a>
+    <a href="/main/works/"{{CUR_WORKS}}>成果</a>
+    <a href="/main/community/"{{CUR_COMMUNITY}}>社区</a>
+    <a href="/help/">求助站</a>
+    <a href="/music/">音乐站</a>
+    <a href="https://www.blzmc.top/litetrack" target="_blank" rel="noopener noreferrer">备货系统 ↗</a>
+    <a href="https://www.blzmc.top/coin-admin/" target="_blank" rel="noopener noreferrer">贡献商店 ↗</a>
+    <a href="/main/account/">账号</a>
+    <a href="/main/join/" class="drawer-cta">加入我们 →</a>
+  </div>
+</header>

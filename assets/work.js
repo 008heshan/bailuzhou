@@ -21,7 +21,7 @@
     root.innerHTML = `<div class="feed-blank wd-empty" data-reveal>
       <b>${esc(text)}</b>
       <p>地址里的工程可能已经下线，或者链接不完整。</p>
-      <a class="btn btn-ghost" href="/works/">回成果列表 →</a>
+      <a class="btn btn-ghost" href="/main/works/">回成果列表 →</a>
     </div>`;
     root.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
   };

@@ -1,0 +1,10 @@
+{
+  "name": "bailuzhou",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"dev/tests/music/*.test.mjs\" \"dev/tests/site/*.test.mjs\"",
+    "bump": "node dev/scripts/bump.mjs",
+    "sync:chrome": "node dev/scripts/sync-chrome.mjs"
+  }
+}

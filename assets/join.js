@@ -2,16 +2,15 @@
    加入页 · 报名表
    不用登录也能投：写进 public.applications，只有管理员能看。
 
-   防刷三道（都在前端，挡的是顺手写的脚本，不是专业攻击）：
+   防刷：
      1. 蜜罐字段：真人看不见也不会填，机器人会填满 → 直接当成功，不写库
-     2. 填写时长：打开页面 4 秒内提交的一律不认
+     2. 填写时长：打开页面 4 秒内提交的不认（服务端再校验一次）
      3. 冷却：同一个浏览器 60 秒只能交一次
-   真要硬防得靠服务端（Turnstile / Edge Function），这里先止血。
+     4. 服务端：/api/join 再做字段校验、IP 限流和写入，前端校验只是第一道
    ============================================================ */
 (() => {
   'use strict';
 
-  const cfg = window.BAILUZHOU_BACKEND || {};
   const form = document.getElementById('joinForm');
   if (!form) return;
 
@@ -41,21 +40,18 @@
   document.addEventListener('bz:render', exposeGroupLink);
 
   const submit = async (payload) => {
-    const res = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/applications', {
+    const res = await fetch('/api/join', {
       method: 'POST',
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: 'Bearer ' + cfg.anonKey,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     if (res.ok) return;
-    const text = await res.text().catch(() => '');
-    const err = new Error(text || ('HTTP ' + res.status));
-    err.status = res.status;
-    throw err;
+    let data = null;
+    try { data = await res.json(); } catch (err) { data = null; }
+    const error = new Error((data && data.error) || ('HTTP ' + res.status));
+    error.status = res.status;
+    error.code = data && data.error;
+    throw error;
   };
 
   form.addEventListener('submit', async (e) => {
@@ -94,7 +90,14 @@
     btn.disabled = true;
     btn.textContent = '提交中…';
     try {
-      await submit({ name, mc_id: mcId || null, contact, about: about || null });
+      await submit({
+        name,
+        mc_id: mcId || null,
+        contact,
+        about: about || null,
+        website: '',
+        elapsed: Date.now() - mountedAt,
+      });
       try { localStorage.setItem(COOL_KEY, String(Date.now())); } catch (err) { /* 忽略 */ }
       form.reset();
       say('收到了。我们会加你，聊两句再决定接下来怎么走。', true);
@@ -103,13 +106,16 @@
     } catch (err) {
       btn.disabled = false;
       btn.textContent = '提交报名';
-      if (err.status === 404 || /does not exist|schema cache|relation/i.test(err.message)) {
-        say('报名表还没开通：数据库差一个补丁（supabase/phase3.sql）。先加群说一声也行。', false);
-        if (alt) alt.hidden = false;
-      } else if (err.status === 401 || err.status === 403) {
-        say('没有提交权限：数据库策略没放行，跑一遍 supabase/phase3.sql。', false);
+      if (err.status === 429) {
+        say('刚交过一份了，过一会儿再试。', false);
+      } else if (err.code === 'too_fast') {
+        say('别急，把想做的事写清楚再交。', false);
+      } else if (err.code === 'bad_mc_id') {
+        say('游戏 ID 只能填 3–16 位字母、数字或下划线。', false);
+      } else if (err.status === 400) {
+        say('信息没有填完整，检查一下再交。', false);
       } else {
-        say('没提交成功：' + err.message, false);
+        say('暂时没提交成功，稍后再试；也可以先加群说一声。', false);
       }
     }
   });

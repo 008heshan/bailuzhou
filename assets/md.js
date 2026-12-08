@@ -14,14 +14,26 @@ window.BZmd = (() => {
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[c]));
 
+  /* 只放行明确安全的链接协议，挡掉 javascript: / data: 等 */
+  const safeUrl = (value) => {
+    const url = String(value || '').trim();
+    if (!url) return '';
+    if (/^(https?:\/\/|mailto:|\/|#|\.{1,2}\/)/i.test(url)) return url;
+    return '';
+  };
+
   const inline = (t) => {
     let s = esc(t);
     // 行内图片：![说明](地址)
-    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,
-      '<img src="$2" alt="$1" loading="lazy" decoding="async">');
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+      const url = safeUrl(src);
+      return url ? '<img src="' + url + '" alt="' + alt + '" loading="lazy" decoding="async">' : alt;
+    });
     // 链接
-    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => {
+      const url = safeUrl(href);
+      return url ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>' : label;
+    });
     // 行内代码
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -61,7 +73,12 @@ window.BZmd = (() => {
       const fig = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(line);
       if (fig) {
         flush(); closeList();
-        out.push('<figure><img src="' + esc(fig[2]) + '" alt="' + esc(fig[1]) + '" loading="lazy" decoding="async">'
+        const src = safeUrl(fig[2]);
+        if (!src) {
+          out.push('<p>' + inline(line) + '</p>');
+          return;
+        }
+        out.push('<figure><img src="' + src + '" alt="' + esc(fig[1]) + '" loading="lazy" decoding="async">'
           + (fig[1] ? '<figcaption>' + esc(fig[1]) + '</figcaption>' : '') + '</figure>');
         return;
       }
@@ -100,5 +117,5 @@ window.BZmd = (() => {
     return n && s.length > n ? s.slice(0, n).trimEnd() + '…' : s;
   };
 
-  return { html, plain, esc };
+  return { html, plain, esc, safeUrl };
 })();

@@ -5,8 +5,12 @@ import {
   SESSION_COOKIES,
 } from '../../_lib/session.js';
 import { normalizeQqCookie, fetchQqProfile, qqUser } from '../../_lib/qq.js';
+import { allowRequest, rateLimited } from '../../_lib/ratelimit.js';
 
 export async function onRequestPost({ request, env }) {
+  if (!(await allowRequest(request, env, { bucket: 'login:qq', limit: 10, windowMs: 60000 }))) {
+    return rateLimited(30);
+  }
   let body = null;
   try {
     body = await request.json();

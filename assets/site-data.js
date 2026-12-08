@@ -27,205 +27,17 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const esc = md.esc;
+  const copyLayer = window.BZCopy || null;
+  const esc = (copyLayer && copyLayer.esc) || ((v) => String(v == null ? '' : v)
+    .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const reveal = (copyLayer && copyLayer.reveal)
+    || ((root) => root.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in')));
+  const COPY = (copyLayer && copyLayer.COPY) || {};
+  const copyGet = (copyLayer && copyLayer.get) || (() => undefined);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const LABEL_KIND = { notice: '公告', retro: '复盘', method: '方法', note: '随笔' };
   const LABEL_WORK = { build: '建筑', land: '景观', event: '活动' };
-
-  /* ---------- 全站文案（settings 表，键值化） ----------
-     页面 HTML 里的文字是兜底；这里取到 settings 后，
-     把带 data-copy="组.字段" 的元素替换成后台的值。
-     数组内容用 data-copy-list + data-copy-render 渲染。 */
-
-  const COPY = {}; // key -> value
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const copyGet = (path) => {
-    let cur = COPY;
-    for (const p of String(path).split('.')) {
-      if (cur == null || typeof cur !== 'object') return undefined;
-      cur = cur[p];
-    }
-    return cur;
-  };
-
-  /* 数组字段的渲染模板，产出的结构和页面里写死的兜底一致 */
-  const LIST_RENDER = {
-    'home-entries': (items) => items.map((e) => `<a class="entry" href="${esc(e.href || '#')}" data-reveal>
-        <span class="n">${esc(e.n || '')}</span>
-        <h2>${esc(e.title || '')}</h2>
-        <p>${esc(e.desc || '')}</p>
-        <svg class="go" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>`).join(''),
-
-    'fact-pairs': (items) => items.map((f) =>
-      `<div><span class="k">${esc(f.k)}</span><b>${esc(f.v)}</b></div>`).join(''),
-
-    'about-meta': (items) => items.map((m) =>
-      `<span>${esc(m.k)} <b>${esc(m.v)}</b></span>`).join(''),
-
-    'tile-list': (items) => items.map((t) =>
-      `<li><span>${esc(t.k)}</span><em>${esc(t.v)}</em></li>`).join(''),
-
-    'badge-list': (items) => items.map((b) =>
-      `<span class="badge"><i></i>${esc(b)}</span>`).join(''),
-
-    /* 富文本块：值来自后台管理员，信任 HTML */
-    'prose-blocks': (blocks) => blocks.map((b) => {
-      if (b.t === 'lead') return `<p class="lead-in">${b.html || ''}</p>`;
-      if (b.t === 'quote') return `<div class="pullquote"><p>${b.html || ''}</p></div>`;
-      return `<p>${b.html || ''}</p>`;
-    }).join(''),
-
-    'roles': (items) => items.map((r) => `<div class="role">
-        <span class="n">${esc(r.no || '')}</span>
-        <h3>${esc(r.title || '')}</h3>
-        <p>${esc(r.desc || '')}</p>
-      </div>`).join(''),
-
-    'dl-facts': (items) => items.map((f) =>
-      `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join(''),
-
-    'join-steps': (items) => items.map((s) => `<div class="path-step" data-reveal>
-        <span class="dot">${esc(s.no || '')}</span>
-        <h3>${esc(s.title || '')}</h3>
-        <p>${esc(s.desc || '')}</p>
-      </div>`).join(''),
-
-    'apply-meta': (items) => items.map((s) => `<span>${esc(s)}</span>`).join(''),
-
-    'faq': (items) => items.map((f) => `<div class="faq-item">
-        <button class="faq-q" type="button" aria-expanded="false">
-          ${esc(f.q || '')}
-          <span class="sign" aria-hidden="true"></span>
-        </button>
-        <div class="faq-a"><p>${esc(f.a || '')}</p></div>
-      </div>`).join(''),
-
-    'recruit-list': (items) => items.map((r) => `<div class="recruit">
-        <h4>${esc(r.title || '')}</h4>
-        <div class="meta"><span>${esc(r.meta || '')}</span><b>${esc(r.people || '')}</b></div>
-      </div>`).join(''),
-
-    'hire-list': (items) => items.map((h) => `<div class="help-row"><div><b>${esc(h.group || '')}</b><small>${esc(h.note || '')}</small></div><span>${esc(h.count || '')}</span></div>`).join(''),
-  };
-
-  const reveal = (root) => {
-    const els = Array.from(root.querySelectorAll('[data-reveal]'));
-    els.forEach((el, i) => el.style.setProperty('--d', i * 45 + 'ms'));
-    const show = () => requestAnimationFrame(() =>
-      els.forEach((el) => el.classList.add('is-in')));
-    // 遮罩没揭开前先别播进场动画，等 cms-ready 一起淡入
-    if (document.documentElement.classList.contains('cms-ready')) show();
-    else document.addEventListener('bz:ready', show, { once: true });
-  };
-
-  /* 关于页章节：按数据里的顺序和内容类型整段生成。
-     后台删掉一章、或把一章改成表格 / 分组，都不会留下空标题或旧兜底文字。 */
-  const chapterHtml = (ch, i) => {
-    if (!ch || typeof ch !== 'object') return '';
-    const hasBlocks = Array.isArray(ch.blocks) && ch.blocks.length;
-    const hasRoles = Array.isArray(ch.roles) && ch.roles.length;
-    const hasFacts = Array.isArray(ch.facts) && ch.facts.length;
-
-    let body = '';
-    let anchor = '';
-    if (hasBlocks) {
-      body = '<div class="prose" data-reveal style="--d:100ms">'
-        + LIST_RENDER['prose-blocks'](ch.blocks) + '</div>';
-    } else if (hasRoles) {
-      body = '<div class="roles" data-reveal style="--d:100ms">'
-        + LIST_RENDER.roles(ch.roles) + '</div>';
-      anchor = ' id="roles"';
-    } else if (hasFacts) {
-      body = '<dl class="facts" data-reveal style="--d:100ms">'
-        + LIST_RENDER['dl-facts'](ch.facts) + '</dl>';
-    }
-
-    // 没有任何内容的章节整节不显示，不留一个空标题
-    if (!body) return '';
-
-    const no = ch.no || String(i + 1).padStart(2, '0');
-    return `<section class="chapter"${anchor}>
-      <div class="wrap chapter-grid">
-        <div class="chapter-head" data-reveal>
-          <div class="chapter-no">${esc(no)}</div>
-          <h2>${esc(ch.title || '')}</h2>
-          ${ch.note ? `<p class="note">${esc(ch.note)}</p>` : ''}
-        </div>
-        ${body}
-      </div>
-    </section>`;
-  };
-
-  const applyChapters = () => {
-    const host = document.querySelector('[data-copy-chapters]');
-    if (!host) return false;
-    const chapters = copyGet(host.dataset.copyChapters);
-    if (!Array.isArray(chapters)) return false;
-    host.innerHTML = chapters.map(chapterHtml).join('');
-    reveal(host);
-    return true;
-  };
-
-  function applyCopy() {
-    if (!Object.keys(COPY).length) return false;
-    let touched = applyChapters();
-
-    document.querySelectorAll('[data-copy]').forEach((el) => {
-      const v = copyGet(el.dataset.copy);
-      // 后台配了这个字段（哪怕清空了）就以后台为准；没配才用页面里的兜底文字
-      if (typeof v === 'string') {
-        el.innerHTML = v;
-        touched = true;
-      }
-    });
-
-    document.querySelectorAll('[data-copy-progress]').forEach((el) => {
-      const v = Number(copyGet(el.dataset.copyProgress));
-      if (Number.isFinite(v)) el.style.setProperty('--p', Math.min(Math.max(v, 0), 100) + '%');
-    });
-
-    document.querySelectorAll('[data-copy-href]').forEach((el) => {
-      const v = copyGet(el.dataset.copyHref);
-      if (typeof v === 'string' && v !== '') el.setAttribute('href', v);
-    });
-
-    document.querySelectorAll('[data-copy-list]').forEach((el) => {
-      const items = copyGet(el.dataset.copyList);
-      const fn = LIST_RENDER[el.dataset.copyRender || ''];
-      if (!fn) return;
-
-      const chapter = el.closest('.chapter');
-      const path = el.dataset.copyList.split('.');
-      const rootPath = path.slice(0, -2).join('.');
-      const rootVal = copyGet(rootPath);
-
-      if (!Array.isArray(items)) {
-        // 关于页的章节被整段删掉时，标题和说明不能只靠兜底文字继续显示。
-        // 只在章节数据本身还在、但这个章节 / 列表没了的情况下藏整节；
-        // 整组文案都没配（老库）时仍保留页面里写好的兜底内容。
-        if (chapter && rootVal !== undefined) chapter.hidden = true;
-        return;
-      }
-
-      el.innerHTML = fn(items);
-      if (!items.length) {
-        // 列表被清空时只藏最小的一块，别连坐：join 的报名须知清空过，
-        // closest('.section') 一度把四步和整张报名表都藏没了。
-        // 章节正文清空则整节收起，免得只剩一个空标题。
-        if (chapter) chapter.hidden = true;
-        else (el.closest('.rail-card, .faq, .path') || el).hidden = true;
-      } else {
-        if (chapter) chapter.hidden = false;
-        el.hidden = false;
-        reveal(el);
-      }
-      touched = true;
-    });
-
-    return touched;
-  }
 
   /* ---------- 社区页真实统计 ----------
      优先问数据库要（community_stats，一次请求拿全部数字）；
@@ -564,7 +376,7 @@
     };
   };
 
-  const postHref = (p) => '/p/?id=' + encodeURIComponent(p.id);
+  const postHref = (p) => '/main/p/?id=' + encodeURIComponent(p.id);
 
   const postCard = (p) => {
     const who = authorOf(p);
@@ -572,7 +384,7 @@
     const hasImg = String(p.body || '').indexOf('![') >= 0;
     const whoName = `${esc(who.name)}<small>${esc(who.group)}</small>`;
     const whoHtml = who.id && PROFILES[who.id]
-      ? `<a class="who" href="/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
+      ? `<a class="who" href="/main/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
       : `<div class="who">${whoName}</div>`;
     return `<article class="topic${p.pinned ? ' is-pinned' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal data-post="${esc(p.id)}">
       <div class="topic-head">
@@ -596,7 +408,7 @@
     </article>`;
   };
 
-  const articleRow = (a) => `<a class="post-row" href="/a/?slug=${esc(a.slug)}" data-type="${esc(a.kind)}" data-reveal>
+  const articleRow = (a) => `<a class="post-row" href="/main/a/?slug=${esc(a.slug)}" data-type="${esc(a.kind)}" data-reveal>
       <span class="when">${esc(day(a.published_on))}</span>
       <div>
         <div class="badges">${a.pinned ? '<span class="badge-pin">置顶</span>' : ''}<span class="badge-type${a.kind === 'notice' ? ' is-notice' : ''}">${esc(LABEL_KIND[a.kind] || '随笔')}</span></div>
@@ -635,12 +447,12 @@
   const thanksRow = (m) => memberCard(m); // 鸣谢卡和成员卡同款：头像 / 名字 / 类型 / 说明
 
   const workCard = (w) => {
-    const href = w.link || (w.id ? '/work/?id=' + encodeURIComponent(w.id) : '');
+    const href = w.link || (w.id ? '/main/work/?id=' + encodeURIComponent(w.id) : '');
     const tag = href ? 'a' : 'div';
     return `<${tag} class="work"${href ? ` href="${esc(href)}"` : ''} data-cat="${esc(w.category || 'build')}" data-reveal>
       <div class="plate${w.cover_url ? ' has-cover' : ''}">
         ${w.cover_url
-          ? `<img class="plate-img" src="${esc(w.cover_url)}" alt="${esc(w.title || '')}" loading="lazy" decoding="async"${href.indexOf('/work/?id=') === 0 && w.id ? ` style="view-transition-name: work-cover-${esc(w.id)}"` : ''}>`
+          ? `<img class="plate-img" src="${esc(w.cover_url)}" alt="${esc(w.title || '')}" loading="lazy" decoding="async"${href.indexOf('/main/work/?id=') === 0 && w.id ? ` style="view-transition-name: work-cover-${esc(w.id)}"` : ''}>`
           : `<span class="glyph">${esc(w.glyph || '洲')}</span>`}
         <span class="tag">${esc(LABEL_WORK[w.category] || '建筑')}</span>
       </div>
@@ -858,7 +670,7 @@
       return `<div class="feed-blank" data-reveal>
         <b>最近没有安排活动</b>
         <p>灯会、开放日这类都是想做就做。有想一起玩的东西，去「加入」页说一声。</p>
-        <a class="btn btn-ghost" href="/join/">去说一声 →</a>
+        <a class="btn btn-ghost" href="/main/join/">去说一声 →</a>
       </div>`;
     }
     return `<div class="feed-blank" data-reveal>
@@ -888,22 +700,7 @@
     const machineList = $('#machineList');
     const seatList = $('#seatList');
 
-    // 1) 全站文案：跟页面数据并行拉；文案一到就先亮文字，列表等数据到位再亮
-    //    backend-config.js 在 <head> 里 async 加载，通常已经先把这份请求发出去了，
-    //    这里直接捡；没赶上（脚本顺序反了 / 配置没配）就自己再发一次，行为不变。
-    let copyTouched = false;
-    const copyRows = (window.__bzCopyReady || Promise.resolve(null))
-      .then((rows) => rows || api('settings', 'select=key,value'));
-    const copyLoad = copyRows
-      .then((rows) => {
-        rows.forEach((r) => { COPY[r.key] = r.value; });
-        copyTouched = applyCopy();
-      })
-      .catch(() => { /* 后端没配 / 网络挂了：文案保持静态 */ })
-      .finally(() => {
-        // 文字层先揭幕；.cms-wait 的列表容器要等 cms-ready
-        document.documentElement.classList.add('cms-copy');
-      });
+    // 文案由 site-copy.js 并行处理；这里只管列表数据，最后等文案就位再揭幕
 
     // 社区页要显示作者头像，先把资料拿到
     const needProfiles = !!(feedList || postList);
@@ -1074,7 +871,9 @@
       }
     }
     // 文案阶段收尾（通常早就完成了，这里只是兜个底）
-    await copyLoad;
+    if (copyLayer && copyLayer.ready) {
+      try { await copyLayer.ready; } catch (e) { /* 文案失败不影响数据 */ }
+    }
 
     // 数据也就位了：揭开列表遮罩，让内容一起淡入
     document.documentElement.classList.add('cms-ready');
@@ -1086,7 +885,7 @@
     // 右栏「今日热议」也来自真实帖子：评论多的排前面，一条都没有就整张藏起来
     if (feedList) syncHot(feedRows || []);
 
-    if (copyTouched || touched) document.dispatchEvent(new CustomEvent('bz:render'));
+    if (touched) document.dispatchEvent(new CustomEvent('bz:render'));
     if (feedList) syncLikes();
     syncMyCard();
     syncCheckin();
@@ -1155,8 +954,8 @@
     if (acts) {
       // 发布入口只在右上角留一个，这里不重复放「投稿」
       acts.innerHTML = active
-        ? '<a class="rail-btn is-solid" href="/account/">我的账号</a>'
-        : '<a class="rail-btn is-solid" href="/account/">去激活</a>';
+        ? '<a class="rail-btn is-solid" href="/main/account/">我的账号</a>'
+        : '<a class="rail-btn is-solid" href="/main/account/">去激活</a>';
     }
 
     const feed = document.querySelector('#myFeed');
@@ -1166,7 +965,7 @@
       } else {
         feed.innerHTML = mine.map((r) => {
           const tag = r.status === 'published' ? '' : r.status === 'pending' ? '<em>待审</em>' : '<em>草稿</em>';
-          const href = r.status === 'published' ? postHref(r) : '/account/';
+          const href = r.status === 'published' ? postHref(r) : '/main/account/';
           return `<a class="rail-row" href="${href}"><span class="rr-t">${esc(r.title || '（无标题）')}</span>${tag || `<span>${esc(ago(r.created_at))}</span>`}</a>`;
         }).join('');
       }
@@ -1183,7 +982,7 @@
 
     if (!window.BZAuth.isMember()) {
       box.innerHTML = `<p class="rail-note">账号还没激活，先兑换邀请码再签到。</p>
-        <div class="rail-actions"><a class="rail-btn is-solid" href="/account/">去激活</a></div>`;
+        <div class="rail-actions"><a class="rail-btn is-solid" href="/main/account/">去激活</a></div>`;
       return;
     }
 
@@ -1204,7 +1003,7 @@
       <p class="rail-note">${checked ? '今天已经签过了，明天再来。' : '每天来一次，连续 7 天会拿到一枚徽章。'}</p>
       <div class="rail-actions">
         <button class="rail-btn is-solid" type="button" data-checkin ${checked ? 'disabled' : ''}>${checked ? '今天已签到' : '签到'}</button>
-        <a class="rail-btn" href="/islander/?id=${esc(st.session.user.id)}">我的名片</a>
+        <a class="rail-btn" href="/main/islander/?id=${esc(st.session.user.id)}">我的名片</a>
       </div>`;
   }
 
@@ -1247,7 +1046,7 @@
 
     body.innerHTML = top.map((r) => {
       const who = { name: r.name, avatar: r.avatar_url || '' };
-      return `<a class="active-row" href="/islander/?id=${esc(r.id)}">
+      return `<a class="active-row" href="/main/islander/?id=${esc(r.id)}">
         <span class="active-rank">${r.rank}</span>
         <span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>
         <span class="active-name">${esc(r.name)}</span>
@@ -1302,11 +1101,11 @@
     e.preventDefault();
     const st = window.BZAuth.state;
     if (!st.session) {
-      location.href = '/account/?next=' + encodeURIComponent(location.pathname + location.search);
+      location.href = '/main/account/?next=' + encodeURIComponent(location.pathname + location.search);
       return;
     }
     if (!window.BZAuth.isMember()) {
-      location.href = '/account/';
+      location.href = '/main/account/';
       return;
     }
 
@@ -1352,7 +1151,7 @@
     if (!btn) return;
     e.preventDefault();
     const id = btn.dataset.share;
-    const url = location.origin + '/p/?id=' + encodeURIComponent(id);
+    const url = location.origin + '/main/p/?id=' + encodeURIComponent(id);
     const title = (document.querySelector('.topic[data-post="' + id + '"] h2') || {}).textContent || '白鹭洲 · 社区';
     if (navigator.share) {
       try {
@@ -1405,16 +1204,16 @@
     if (btn) {
       e.preventDefault();
       if (!window.BZAuth) {
-        location.href = '/account/?next=' + encodeURIComponent('/events/');
+        location.href = '/main/account/?next=' + encodeURIComponent('/main/events/');
         return;
       }
       const st = await window.BZAuth.ready;
       if (!st || !st.session) {
-        location.href = '/account/?next=' + encodeURIComponent('/events/');
+        location.href = '/main/account/?next=' + encodeURIComponent('/main/events/');
         return;
       }
       if (!window.BZAuth.isMember()) {
-        location.href = '/account/';
+        location.href = '/main/account/';
         return;
       }
 
@@ -1509,6 +1308,7 @@
   const closePublish = () => {
     const modal = $('#publishModal');
     if (modal) modal.hidden = true;
+    document.body.classList.remove('is-pm-open');
   };
 
   const openPublish = async () => {
@@ -1516,9 +1316,9 @@
     if (!modal) return;
     hidePm();
 
-    if (!window.BZAuth) { location.href = '/account/?next=/community/'; return; }
+    if (!window.BZAuth) { location.href = '/main/account/?next=/main/community/'; return; }
     const st = await window.BZAuth.ready;
-    if (!st || !st.session) { location.href = '/account/?next=/community/'; return; }
+    if (!st || !st.session) { location.href = '/main/account/?next=/main/community/'; return; }
 
     const form = $('#publishForm');
     if (form) form.reset();
@@ -1534,6 +1334,7 @@
     if (!active) sayPm('这个账号还没激活，先去「账号」页兑换一个邀请码再来。', false);
 
     modal.hidden = false;
+    document.body.classList.add('is-pm-open');
     const title = form && form.elements.title;
     if (title) title.focus();
   };
@@ -1657,7 +1458,7 @@
       const form = e.currentTarget;  // await 之前先拿到，事件结束后 currentTarget 会变 null
       const st = window.BZAuth ? await window.BZAuth.ready : null;
       if (!st || !st.session) {
-        location.href = '/account/?next=/community/';
+        location.href = '/main/account/?next=/main/community/';
         return;
       }
       if (!window.BZAuth.isMember()) {

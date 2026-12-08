@@ -24,6 +24,8 @@ const neteaseTrack = (song) => {
     artistId: String((artists[0] && artists[0].id) || ''),
     title: String(song.name || ''),
     artist: artists.map((a) => a && a.name).filter(Boolean).join(' / '),
+    artists: artists.map((a) => ({ name: String((a && a.name) || ''), id: String((a && a.id) || '') }))
+      .filter((a) => a.name),
     album: String(album.name || ''),
     duration: Number(song.dt || song.duration) || 0,
     fee: Number(song.fee) || 0,

@@ -1,7 +1,11 @@
 import { json } from '../../_lib/session.js';
 import { weapiFetch } from '../../_lib/weapi.js';
+import { allowRequest, rateLimited } from '../../_lib/ratelimit.js';
 
-const create = async () => {
+const create = async (request, env) => {
+  if (!(await allowRequest(request, env, { bucket: 'qr:netease', limit: 10, windowMs: 60000 }))) {
+    return rateLimited(30);
+  }
   try {
     // 与 DangoMusic / 网页版一致：走 weapi 加密的 unikey 接口
     const { data } = await weapiFetch(
@@ -23,10 +27,10 @@ const create = async () => {
   }
 };
 
-export async function onRequestPost() {
-  return create();
+export async function onRequestPost({ request, env }) {
+  return create(request, env);
 }
 
-export async function onRequestGet() {
-  return create();
+export async function onRequestGet({ request, env }) {
+  return create(request, env);
 }

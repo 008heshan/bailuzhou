@@ -23,6 +23,8 @@ const neteaseSongs = (list) => (list || []).map((item) => {
     artistId: String((rawArtists[0] && rawArtists[0].id) || ''),
     title: String(item.name || ''),
     artist: artists.join(' / '),
+    artists: rawArtists.map((a) => ({ name: String((a && a.name) || ''), id: String((a && a.id) || '') }))
+      .filter((a) => a.name),
     album: String(album.name || ''),
     duration: Number(item.dt || item.duration) || 0,
     fee: Number(item.fee) || 0,

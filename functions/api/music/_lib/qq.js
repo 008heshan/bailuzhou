@@ -2,6 +2,9 @@
    QQ 音乐公开接口封装
    搜索 / 歌词匿名可用；会员曲目需要登录后的 qqmusic_key。
    ============================================================ */
+import { decryptQrc, parseQrc } from './qrc.js';
+import { wordLinesToLrc } from './wordlyric.js';
+
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const REFERER = 'https://y.qq.com/';
 const https = (value) => String(value || '').replace(/^http:/, 'https:');
@@ -263,6 +266,9 @@ export const qqTrack = (song, fallbackCover = '') => {
     artistId: String((firstSinger && firstSinger.mid) || ''),
     title: String(info.songname || info.name || info.title || ''),
     artist: singers.join(' / '),
+    artists: (Array.isArray(info.singer) ? info.singer : [])
+      .map((item) => ({ name: String((item && item.name) || ''), id: String((item && item.mid) || '') }))
+      .filter((item) => item.name),
     album,
     duration,
     fee: Number(pay.payplay) === 1 || Number(info.fee) === 1 ? 1 : 0,
@@ -490,6 +496,9 @@ export const qqSearch = async (q) => {
       artistId: String((firstSinger && firstSinger.mid) || ''),
       title: String(song.songname || song.title || song.name || ''),
       artist: singers.join(' / '),
+      artists: (Array.isArray(song.singer) ? song.singer : [])
+        .map((item) => ({ name: String((item && item.name) || ''), id: String((item && item.mid) || '') }))
+        .filter((item) => item.name),
       album,
       duration: (Number(song.interval) || 0) * 1000,
       fee: song.pay && Number(song.pay.payplay) === 1 ? 1 : 0,
@@ -565,15 +574,55 @@ export const qqSongUrl = async (mid, mediaId, creds) => {
 
 export const qqLyric = async (mid) => {
   const url = 'https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?format=json&nobase64=1&songmid=' + encodeURIComponent(mid);
-  const res = await fetch(url, {
-    headers: { referer: REFERER, 'user-agent': UA, accept: 'application/json' },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) return { lrc: '', tlyric: '' };
-  const data = await res.json().catch(() => null);
-  if (!data) return { lrc: '', tlyric: '' };
-  return {
-    lrc: typeof data.lyric === 'string' ? data.lyric : '',
-    tlyric: typeof data.trans === 'string' ? data.trans : '',
-  };
+  let lrc = '';
+  let tlyric = '';
+  let words = [];
+
+  const [lrcResult, qrcResult] = await Promise.allSettled([
+    fetch(url, {
+      headers: { referer: REFERER, 'user-agent': UA, accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    }).then((res) => (res.ok ? res.json() : null)),
+    (async () => {
+      const payload = {
+        'music.musichallSong.PlayLyricInfo.GetPlayLyricInfo': {
+          method: 'GetPlayLyricInfo',
+          module: 'music.musichallSong.PlayLyricInfo',
+          param: { songMID: mid, qrc: 1, crypt: 0 },
+        },
+      };
+      const res = await fetch('https://u.y.qq.com/cgi-bin/musicu.fcg?pcachetime=' + Date.now(), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', referer: REFERER, 'user-agent': UA },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return null;
+      return res.json();
+    })(),
+  ]);
+
+  if (lrcResult.status === 'fulfilled' && lrcResult.value) {
+    const data = lrcResult.value;
+    lrc = typeof data.lyric === 'string' ? data.lyric : '';
+    tlyric = typeof data.trans === 'string' ? data.trans : '';
+  }
+
+  if (qrcResult.status === 'fulfilled' && qrcResult.value) {
+    try {
+      const block = qrcResult.value['music.musichallSong.PlayLyricInfo.GetPlayLyricInfo'];
+      const data = block && block.data;
+      if (data && Number(data.qrc) === 1 && typeof data.lyric === 'string'
+        && /^[0-9a-f]+$/i.test(data.lyric)) {
+        const xml = await decryptQrc(data.lyric);
+        words = parseQrc(xml);
+        // QRC 自带正文，LRC 接口失败时也能兜底
+        if (!lrc && words.length) lrc = wordLinesToLrc(words);
+      }
+    } catch (e) {
+      words = [];
+    }
+  }
+
+  return { lrc, tlyric, words };
 };

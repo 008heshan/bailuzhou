@@ -1,11 +1,48 @@
-# 博客列表页已并入社区（/community/ 的「文章」视图）
-# 只重定向列表页本身，文章子页 /blog/xxx/ 保持原地址
-# 不带 #articles 片段：片段的兼容性因托管商而异，落地后点一下「文章」即可
-/blog      /community/  301
-/blog/     /community/  301
+# 三站并列：主站 /main/，求助站 /help/，音乐站 /music/
+# 旧的主站地址 301 到新地址；查询参数由 Cloudflare 自动保留。
+/                       /main/                  301
+/index.html             /main/                  301
+
+# 博客列表页已并入社区（/main/community/ 的「文章」视图）
+# 只重定向列表页本身，文章子页 /blog/xxx/ 转成 /main/blog/xxx/
+/blog                   /main/community/        301
+/blog/                  /main/community/        301
+/blog/*                 /main/blog/:splat       301
 
 # 创作者彩蛋：直接输入 /creator 进入，不挂导航
-/creator   /creator/   301
+/creator                /creator/               301
 
 # 音乐副站
-/music     /music/     301
+/music                  /music/                 301
+
+# 主站各栏目
+/about                  /main/about/            301
+/about/*                /main/about/:splat      301
+/history                /main/history/          301
+/history/*              /main/history/:splat    301
+/members                /main/members/          301
+/members/*              /main/members/:splat    301
+/works                  /main/works/            301
+/works/*                /main/works/:splat      301
+/work                   /main/work/             301
+/work/*                 /main/work/:splat       301
+/events                 /main/events/           301
+/events/*               /main/events/:splat     301
+/community              /main/community/        301
+/community/*            /main/community/:splat  301
+/join                   /main/join/             301
+/join/*                 /main/join/:splat       301
+/machines               /main/machines/         301
+/machines/*             /main/machines/:splat   301
+/islander               /main/islander/         301
+/islander/*             /main/islander/:splat   301
+/account                /main/account/          301
+/account/*              /main/account/:splat    301
+/notifications          /main/notifications/    301
+/notifications/*        /main/notifications/:splat 301
+/privacy                /main/privacy/          301
+/privacy/*              /main/privacy/:splat    301
+/p                      /main/p/                301
+/p/*                    /main/p/:splat          301
+/a                      /main/a/                301
+/a/*                    /main/a/:splat          301

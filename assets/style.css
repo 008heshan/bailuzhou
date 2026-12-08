@@ -80,7 +80,7 @@ html[data-daypart="dusk"] { --amb-a: rgba(190, 112, 70, 0.2); --amb-b: rgba(61, 
 html[data-daypart="night"] { --amb-a: rgba(56, 70, 136, 0.26); --amb-b: rgba(31, 111, 107, 0.19); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   background: var(--paper);
@@ -3415,6 +3415,12 @@ html.is-shot-open { overflow: hidden; }
 }
 .join-msg.ok { color: #8fd8c6; }
 .join-msg[hidden] { display: none; }
+.join-privacy {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
 .apply-alt {
   display: inline-block;
   margin-top: 14px;
@@ -4343,12 +4349,12 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .nav-drawer a {
     display: flex;
     align-items: center;
-    min-height: 48px;
+    min-height: 50px;
     padding: 0 var(--gut);
     font-size: 15.5px;
   }
   .nav-drawer .drawer-cta {
-    min-height: 46px;
+    min-height: 50px;
     justify-content: center;
   }
   body.is-nav-open { overflow: hidden; }
@@ -4370,12 +4376,12 @@ html::-webkit-scrollbar { width: 0; height: 0; }
 
   /* 触摸目标：别让手机上只能靠 hover 才点得中 */
   .chip, .filter, .tab {
-    min-height: 36px;
+    min-height: 42px;
     display: inline-flex;
     align-items: center;
   }
-  .act, .tact { min-height: 36px; }
-  .publish, .rail-btn, .btn { min-height: 42px; }
+  .act, .tact { min-height: 44px; }
+  .publish, .rail-btn, .btn { min-height: 46px; }
   .btn { padding: 12px 20px; }
 
   /* 输入框统一 16px：低于这个字号，iOS 聚焦时会强制放大页面 */
@@ -4387,7 +4393,10 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .acct-field input,
   .acct-field textarea {
     font-size: 16px;
+    min-height: 52px;
   }
+  .join-form textarea,
+  .acct-field textarea { min-height: 132px; }
 
   /* 首页：首屏别占掉一整屏还多 */
   .masthead {
@@ -4488,7 +4497,7 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .community { gap: 16px; }
   .feed-bar {
     position: sticky;
-    top: calc(60px + env(safe-area-inset-top));
+    top: calc(64px + env(safe-area-inset-top));
     z-index: 20;
     padding: 9px 12px;
     background: rgba(255, 255, 255, 0.92);
@@ -4507,8 +4516,9 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .chip { flex: none; }
   .topic { padding: 16px; border-radius: 14px; }
   .topic h2 { font-size: 17px; line-height: 1.55; }
-  .topic p { font-size: 13px; }
+  .topic p { font-size: 14px; line-height: 1.7; }
   .topic-actions { gap: 8px 14px; margin-top: 12px; padding-top: 10px; }
+  .topic-actions .act { min-width: 44px; justify-content: center; }
   .topic-img { margin-top: 12px; border-radius: 10px; }
   .feed .posts.is-compact .post-row { padding: 16px 2px; }
   .contrib { padding: 18px 16px; }
@@ -4579,7 +4589,7 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   /* 账号 */
   .acct-grid { gap: 16px; }
   .acct-card { padding: 20px 18px; border-radius: var(--r-md); }
-  .acct-tab { min-height: 38px; }
+  .acct-tab { min-height: 44px; }
   .acct-side-links a { min-height: 44px; display: flex; align-items: center; }
   .acct-field input, .acct-field textarea { font-size: 16px; }
 
@@ -4588,7 +4598,7 @@ html::-webkit-scrollbar { width: 0; height: 0; }
   .foot-in { gap: 18px; }
   .foot-links { flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
   .foot-links a {
-    min-height: 34px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
   }
@@ -5096,5 +5106,77 @@ html::-webkit-scrollbar { width: 0; height: 0; }
 .nav-links a.nav-station:hover { color: var(--ink); }
 .nav-links a.nav-station:hover .nav-station-dot {
   box-shadow: 0 0 0 4px rgba(201, 166, 107, 0.16);
+}
+
+
+/* ============================================================
+   V4 · 移动端打磨
+   更稳的触摸目标、横滑吸附、正文媒体不顶破屏幕
+   ============================================================ */
+body.is-pm-open { overflow: hidden; }
+
+@media (max-width: 720px) {
+  a, button, input, select, textarea, summary, [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 触摸目标：个别按钮比通用规则再高一点 */
+  .tlike { min-height: 46px; }
+
+  /* 横滑条：吸附 + 不抢浏览器返回手势 */
+  .chips, .filters {
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--gut);
+  }
+  .chip, .filter { scroll-snap-align: start; }
+
+  /* 弹层：关闭键和取消键也要够得着 */
+  .pm-close { width: 44px; height: 44px; }
+  .pm-actions .pm-cancel { min-height: 46px; }
+
+  /* 正文里的图、视频、代码不要顶破屏幕 */
+  .post-body img,
+  .post-body video,
+  .post-body iframe,
+  .topic-img img,
+  .post-cover img,
+  .work-body img {
+    max-width: 100%;
+    height: auto;
+  }
+  .post-body pre {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .post-body :not(pre) > code { overflow-wrap: anywhere; }
+
+  /* 锚点跳转不要被固定导航盖住 */
+  :target { scroll-margin-top: calc(76px + env(safe-area-inset-top)); }
+}
+
+/* 抽屉打开时给页面压一层暗幕，点外面收起更直观 */
+@media (max-width: 860px) {
+  body.is-nav-open .nav::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgba(17, 20, 24, 0.24);
+  }
+}
+
+@media (hover: none) {
+  .btn:active,
+  .publish:active,
+  .chip:active,
+  .filter:active,
+  .topic-actions .act:active,
+  .rail-btn:active,
+  .join-submit:active {
+    transform: scale(0.97);
+  }
 }
 

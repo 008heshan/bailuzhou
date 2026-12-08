@@ -6,6 +6,36 @@
 (() => {
   'use strict';
 
+  const reportError = (message, stack) => {
+    try {
+      const payload = JSON.stringify({
+        message: String(message || '').slice(0, 500),
+        stack: String(stack || '').slice(0, 2000),
+        url: location.href,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/log', new Blob([payload], { type: 'application/json' }));
+        return;
+      }
+      fetch('/api/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) { /* 静默 */ }
+  };
+  window.addEventListener('error', (e) => {
+    if (e && e.message) reportError(e.message, e.error && e.error.stack);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e && e.reason;
+    reportError(
+      'unhandledrejection: ' + String((reason && reason.message) || reason || 'unknown'),
+      reason && reason.stack
+    );
+  });
+
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -107,7 +137,7 @@
   const makeBell = (cls) => {
     const a = document.createElement('a');
     a.className = 'nav-bell ' + cls;
-    a.href = '/notifications/';
+    a.href = '/main/notifications/';
     a.setAttribute('aria-label', '通知');
     a.innerHTML = BELL_ICON + '<span class="nav-bell-dot" hidden></span>';
     a.hidden = true;
@@ -128,7 +158,7 @@
   const bellDrawer = document.getElementById('navDrawer');
   if (bellDrawer) {
     drawerBell = document.createElement('a');
-    drawerBell.href = '/notifications/';
+    drawerBell.href = '/main/notifications/';
     drawerBell.className = 'nav-bell-drawer';
     drawerBell.innerHTML = '通知<em class="nav-bell-num" hidden></em>';
     drawerBell.hidden = true;
@@ -415,7 +445,7 @@
      帖子 / 成果的卡片图有 view-transition-name，详情页第一帧会用
      sessionStorage 里的同一张图占位，View Transition 就能从卡片长过去。 */
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('a.topic-open, a.work[href^="/work/"]');
+    const a = e.target.closest('a.topic-open, a.work[href^="/main/work/"]');
     if (!a) return;
     const img = a.querySelector('img');
     if (!img) return;

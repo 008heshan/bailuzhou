@@ -6,6 +6,36 @@
 (() => {
   'use strict';
 
+  const reportError = (message, stack) => {
+    try {
+      const payload = JSON.stringify({
+        message: String(message || '').slice(0, 500),
+        stack: String(stack || '').slice(0, 2000),
+        url: location.href,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/log', new Blob([payload], { type: 'application/json' }));
+        return;
+      }
+      fetch('/api/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) { /* 静默 */ }
+  };
+  window.addEventListener('error', (e) => {
+    if (e && e.message) reportError(e.message, e.error && e.error.stack);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e && e.reason;
+    reportError(
+      'unhandledrejection: ' + String((reason && reason.message) || reason || 'unknown'),
+      reason && reason.stack
+    );
+  });
+
   const cfg = window.BAILUZHOU_BACKEND || {};
   const API = String(cfg.url || '').replace(/\/$/, '');
   const KEY = cfg.anonKey || '';
@@ -510,14 +540,14 @@
     const label = $('[data-account-label]', link);
     if (!state.session) {
       link.classList.remove('is-in');
-      link.href = '/account/';
+      link.href = '/main/account/';
       if (label) label.textContent = copy('help_labels.account_login', '登录');
       link.removeAttribute('title');
       return;
     }
     const name = clean(state.profile && state.profile.nickname) || copy('help_labels.account_logged', '已登录');
     link.classList.add('is-in');
-    link.href = '/account/';
+    link.href = '/main/account/';
     if (label) label.textContent = name.length > 6 ? name.slice(0, 6) + '…' : name;
     link.title = name + copy('help_labels.account_suffix', ' · 账号');
   };
@@ -946,7 +976,7 @@
       if (el.text) el.text.textContent = copy('help_ticket.gate_login', '登录并激活账号后，才能提交私密工单。');
       if (el.login) {
         el.login.hidden = false;
-        el.login.href = '/account/?next=' + encodeURIComponent('/help/ticket/');
+        el.login.href = '/main/account/?next=' + encodeURIComponent('/help/ticket/');
         el.login.textContent = copy('help_ticket.login', '去登录');
       }
       if (el.mine) el.mine.hidden = true;
@@ -959,7 +989,7 @@
       if (el.text) el.text.textContent = copy('help_ticket.gate_activate', '这个账号还没激活。先兑换邀请码，再来提交私密工单。');
       if (el.login) {
         el.login.hidden = false;
-        el.login.href = '/account/';
+        el.login.href = '/main/account/';
         el.login.textContent = copy('help_ticket.login_activate', '去激活账号');
       }
       if (el.mine) el.mine.hidden = true;
@@ -988,7 +1018,7 @@
     const form = e.currentTarget;
     const st = window.BZAuth ? await window.BZAuth.ready : null;
     if (!st || !st.session) {
-      location.href = '/account/?next=' + encodeURIComponent('/help/ticket/');
+      location.href = '/main/account/?next=' + encodeURIComponent('/help/ticket/');
       return;
     }
     if (!window.BZAuth.isMember()) {
@@ -1071,7 +1101,7 @@
     }
     const st = window.BZAuth ? await window.BZAuth.ready : null;
     if (!st || !st.session) {
-      location.href = '/account/?next=' + encodeURIComponent('/help/hall/?publish=1');
+      location.href = '/main/account/?next=' + encodeURIComponent('/help/hall/?publish=1');
       return;
     }
     if (!window.BZAuth.isMember()) {
@@ -1113,7 +1143,7 @@
     const form = e.currentTarget;
     const st = window.BZAuth ? await window.BZAuth.ready : null;
     if (!st || !st.session) {
-      location.href = '/account/?next=' + encodeURIComponent('/help/hall/');
+      location.href = '/main/account/?next=' + encodeURIComponent('/help/hall/');
       return;
     }
     if (!window.BZAuth.isMember()) {
@@ -1233,7 +1263,7 @@
 
     if (!state.session) {
       box.innerHTML =
-        '<a class="hbtn is-gold" href="/account/?next=' + encodeURIComponent('/help/hall/') + '">' +
+        '<a class="hbtn is-gold" href="/main/account/?next=' + encodeURIComponent('/help/hall/') + '">' +
           esc(copy('help_labels.act_login_claim', '登录后认领')) + '</a>' +
         '<button class="hbtn is-quiet" type="button" data-close>' +
           esc(copy('help_labels.act_close', '关闭')) + '</button>';
@@ -1241,7 +1271,7 @@
     }
     if (!state.member) {
       box.innerHTML =
-        '<a class="hbtn is-ghost" href="/account/">' +
+        '<a class="hbtn is-ghost" href="/main/account/">' +
           esc(copy('help_labels.act_activate', '先激活账号')) + '</a>' +
         '<button class="hbtn is-quiet" type="button" data-close>' +
           esc(copy('help_labels.act_close', '关闭')) + '</button>';
@@ -1329,7 +1359,7 @@
     if (!it) return;
     const st = window.BZAuth ? await window.BZAuth.ready : null;
     if (!st || !st.session) {
-      location.href = '/account/?next=' + encodeURIComponent('/help/hall/');
+      location.href = '/main/account/?next=' + encodeURIComponent('/help/hall/');
       return;
     }
     if (!window.BZAuth.isMember()) {
@@ -1517,7 +1547,7 @@
   const prefetchSites = () => {
     const conn = navigator.connection || {};
     if (conn.saveData || /^2g/.test(conn.effectiveType || '')) return;
-    ['/', '/music/'].forEach((href) => {
+    ['/main/', '/music/'].forEach((href) => {
       if (document.querySelector('link[rel="prefetch"][href="' + href + '"]')) return;
       const link = document.createElement('link');
       link.rel = 'prefetch';

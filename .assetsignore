@@ -1,0 +1,11 @@
+# 本地直传 Cloudflare Pages 时排除开发产物与非静态目录
+.git
+.preview
+.wrangler
+.workbuddy
+.trae-html-share-packages
+.screenshots
+dev
+functions
+node_modules
+package.json

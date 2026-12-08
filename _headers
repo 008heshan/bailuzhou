@@ -3,7 +3,13 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Frame-Options: SAMEORIGIN
   Cache-Control: public, max-age=0, must-revalidate
+
+/music/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 
 /assets/*
   Cache-Control: public, max-age=31536000, s-maxage=31536000, immutable
@@ -18,6 +24,18 @@
 # 创作者页的图片单独缓存，HTML 仍走上面的校验策略
 /creator/cover.jpg
   Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
+
+/creator/*.css
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
+/creator/*.js
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
+/admin/*.css
+  Cache-Control: public, max-age=86400, s-maxage=604800
+
+/admin/*.js
+  Cache-Control: public, max-age=86400, s-maxage=604800
 
 /creator/skin.png
   Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
@@ -48,3 +66,18 @@
 
 /music/music.js
   Cache-Control: public, max-age=86400, s-maxage=604800
+
+/music/lyric-core.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/music/eclipse-corona.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/music/cache.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/music/media-session.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/music/track-utils.js
+  Cache-Control: public, max-age=0, must-revalidate

@@ -5,6 +5,7 @@ import {
   SESSION_COOKIES,
 } from '../../_lib/session.js';
 import { normalizeKugouCookie, kugouWebSongInfo } from '../../_lib/kugou.js';
+import { allowRequest, rateLimited } from '../../_lib/ratelimit.js';
 
 const CHECK = {
   hash: '28a245b62acb69862b4fe96630aaa66d',
@@ -13,6 +14,9 @@ const CHECK = {
 };
 
 export async function onRequestPost({ request, env }) {
+  if (!(await allowRequest(request, env, { bucket: 'login:kugou', limit: 8, windowMs: 60000 }))) {
+    return rateLimited(30);
+  }
   let body = null;
   try {
     body = await request.json();

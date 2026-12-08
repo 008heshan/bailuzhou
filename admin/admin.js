@@ -6,6 +6,36 @@
 (() => {
   'use strict';
 
+  const reportError = (message, stack) => {
+    try {
+      const payload = JSON.stringify({
+        message: String(message || '').slice(0, 500),
+        stack: String(stack || '').slice(0, 2000),
+        url: location.href,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/log', new Blob([payload], { type: 'application/json' }));
+        return;
+      }
+      fetch('/api/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) { /* 静默 */ }
+  };
+  window.addEventListener('error', (e) => {
+    if (e && e.message) reportError(e.message, e.error && e.error.stack);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e && e.reason;
+    reportError(
+      'unhandledrejection: ' + String((reason && reason.message) || reason || 'unknown'),
+      reason && reason.stack
+    );
+  });
+
   const cfg = window.BAILUZHOU_BACKEND || {};
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -258,7 +288,7 @@
       desc: '帖子下面的评论。只做审核与删除，不能改内容；拿不准就先「隐藏」，确定是垃圾就直接删。',
       order: { col: 'created_at', asc: false },
       rowSub: (r) => r.body,
-      rowLink: (r) => (r.post_id ? '/p/?id=' + r.post_id + '#comments' : ''),
+      rowLink: (r) => (r.post_id ? '/main/p/?id=' + r.post_id + '#comments' : ''),
       linkText: '看原帖',
       fields: [
         { k: 'author_name', label: '评论人', type: 'text' },
@@ -1271,7 +1301,7 @@
       actions = `
         <button class="ok" type="button" data-set-status="visible">恢复正常</button>
         <button type="button" data-set-status="hidden">隐藏这条</button>
-        ${data.post_id ? `<a class="btn-ghost" href="/p/?id=${encodeURIComponent(data.post_id)}#comments" target="_blank" rel="noopener">看原帖</a>` : ''}`;
+        ${data.post_id ? `<a class="btn-ghost" href="/main/p/?id=${encodeURIComponent(data.post_id)}#comments" target="_blank" rel="noopener">看原帖</a>` : ''}`;
     }
 
     $('#view').innerHTML = `

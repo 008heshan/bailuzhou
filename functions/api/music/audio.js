@@ -7,6 +7,7 @@ import { readSession, mergeCookieHeaders, SESSION_COOKIES } from './_lib/session
 import { weapiFetch } from './_lib/weapi.js';
 import { normalizeQqCookie, qqSongUrl } from './_lib/qq.js';
 import { normalizeKugouCookie, kugouWebSongInfo, kugouGuestInfo } from './_lib/kugou.js';
+import { allowRequest, rateLimited } from './_lib/ratelimit.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
@@ -33,7 +34,19 @@ const RESOLVERS = [
 ];
 
 const TTL = 4 * 60 * 1000;
+const MISS_TTL = 60 * 1000;
+const MAX_CACHE = 400;
 const sourceCache = new Map();
+
+const cacheSet = (key, value) => {
+  if (!key) return;
+  sourceCache.delete(key);
+  sourceCache.set(key, value);
+  while (sourceCache.size > MAX_CACHE) {
+    const oldest = sourceCache.keys().next().value;
+    sourceCache.delete(oldest);
+  }
+};
 
 /* 官方接口：有登录 Cookie 时网易云会按账号会员状态返回完整地址或试听片段 */
 const LEVELS = [
@@ -72,6 +85,22 @@ const resolveOfficial = async (id, cookie) => {
   return trial ? { url: trial, trial: true } : null;
 };
 
+const resolveOuter = async (id) => {
+  try {
+    const res = await fetch('https://music.163.com/song/media/outer/url?id=' + encodeURIComponent(id) + '.mp3', {
+      headers: { 'user-agent': UA, referer: 'https://music.163.com/' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(6000),
+    });
+    const location = res.headers.get('location') || '';
+    const url = String(location).replace(/^http:/, 'https:');
+    if (res.status >= 300 && res.status < 400 && isCdn(url)) return url;
+  } catch (e) {
+    /* 下一层兜底 */
+  }
+  return '';
+};
+
 const resolvePublic = async (id) => {
   for (const build of RESOLVERS) {
     try {
@@ -101,20 +130,31 @@ const resolvePublic = async (id) => {
 const resolveSource = async (id, cookie, cacheKey) => {
   if (cacheKey) {
     const hit = sourceCache.get(cacheKey);
-    if (hit && hit.exp > Date.now()) return hit;
+    if (hit && hit.exp > Date.now()) return hit.miss ? null : hit;
   }
 
   let out = await resolveOfficial(id, cookie);
+  if (!out) {
+    const url = await resolveOuter(id);
+    if (url) out = { url, trial: false };
+  }
   if (!out) {
     const url = await resolvePublic(id);
     if (url) out = { url, trial: false };
   }
 
-  if (out && cacheKey) sourceCache.set(cacheKey, { ...out, exp: Date.now() + TTL });
+  if (!out) {
+    if (cacheKey) cacheSet(cacheKey, { miss: true, exp: Date.now() + MISS_TTL });
+    return null;
+  }
+  if (cacheKey) cacheSet(cacheKey, { ...out, exp: Date.now() + TTL });
   return out;
 };
 
 export async function onRequestGet({ request, env }) {
+  if (!(await allowRequest(request, env, { bucket: 'audio', limit: 60, windowMs: 60000 }))) {
+    return rateLimited(15);
+  }
   const params = new URL(request.url).searchParams;
   const source = (params.get('source') || 'netease').toLowerCase();
   const id = (params.get('id') || '').trim();
@@ -137,6 +177,7 @@ export async function onRequestGet({ request, env }) {
     const cacheKey = creds && creds.userid ? 'kg:' + id + ':u' + creds.userid : 'kg:' + id + ':anon';
     const hit = sourceCache.get(cacheKey);
     if (hit && hit.exp > Date.now()) {
+      if (hit.miss) return json({ error: 'unavailable' }, 404);
       return new Response(null, {
         status: 302,
         headers: {
@@ -160,8 +201,11 @@ export async function onRequestGet({ request, env }) {
         };
       }
     }
-    if (!out) return json({ error: 'unavailable' }, 404);
-    sourceCache.set(cacheKey, { ...out, exp: Date.now() + TTL });
+    if (!out) {
+      cacheSet(cacheKey, { miss: true, exp: Date.now() + MISS_TTL });
+      return json({ error: 'unavailable' }, 404);
+    }
+    cacheSet(cacheKey, { ...out, exp: Date.now() + TTL });
     return new Response(null, {
       status: 302,
       headers: {
@@ -193,6 +237,7 @@ export async function onRequestGet({ request, env }) {
     const cacheKey = creds && creds.uin ? 'qq:' + id + ':u' + creds.uin : 'qq:' + id + ':anon';
     const hit = sourceCache.get(cacheKey);
     if (hit && hit.exp > Date.now()) {
+      if (hit.miss) return json({ error: 'unavailable' }, 404);
       return new Response(null, {
         status: 302,
         headers: {
@@ -205,8 +250,11 @@ export async function onRequestGet({ request, env }) {
     }
     const media = (params.get('media') || '').trim();
     const url = await qqSongUrl(id, media, creds);
-    if (!url) return json({ error: 'unavailable' }, 404);
-    sourceCache.set(cacheKey, { url, exp: Date.now() + TTL });
+    if (!url) {
+      cacheSet(cacheKey, { miss: true, exp: Date.now() + MISS_TTL });
+      return json({ error: 'unavailable' }, 404);
+    }
+    cacheSet(cacheKey, { url, exp: Date.now() + TTL });
     return new Response(null, {
       status: 302,
       headers: {

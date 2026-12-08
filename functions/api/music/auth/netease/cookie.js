@@ -5,6 +5,7 @@ import {
   seal,
   sessionCookie,
 } from '../../_lib/session.js';
+import { allowRequest, rateLimited } from '../../_lib/ratelimit.js';
 
 /* 网易云扫码接口会触发 8821 行为验证，官方库也建议改用 Cookie 接入。
    这里只接收登录 Cookie，校验通过后写入加密的 HttpOnly 会话，前端拿不到。 */
@@ -41,6 +42,9 @@ const normalizeCookie = (raw) => {
 };
 
 export async function onRequestPost({ request, env }) {
+  if (!(await allowRequest(request, env, { bucket: 'login:netease', limit: 10, windowMs: 60000 }))) {
+    return rateLimited(30);
+  }
   let body = null;
   try {
     body = await request.json();

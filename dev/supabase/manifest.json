@@ -1,0 +1,25 @@
+{
+  "note": "按顺序执行；新增 SQL 必须加入本清单，dev/tests/site/sql-manifest.test.mjs 会校验。",
+  "files": [
+    "schema.sql",
+    "phase2.sql",
+    "phase3.sql",
+    "phase4.sql",
+    "phase5.sql",
+    "phase6.sql",
+    "phase7.sql",
+    "phase8.sql",
+    "phase9.sql",
+    "phase10.sql",
+    "storage.sql",
+    "fix-01-profiles.sql",
+    "fix-02-own-posts.sql",
+    "fix-03-members-mc-id.sql",
+    "fix-04-members-sections.sql",
+    "phase11-join-hardening.sql",
+    "phase12-retention.sql",
+    "seed-members.sql",
+    "seed.sql",
+    "copy.sql"
+  ]
+}

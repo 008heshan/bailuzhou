@@ -3,6 +3,7 @@
    拿不到再退回手机端 guest 接口（免费曲目）。
    ============================================================ */
 import { getSetCookies } from './session.js';
+import { decryptKrc, parseKrc, wordLinesToLrc } from './wordlyric.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const REFERER = 'https://m.kugou.com/';
@@ -197,6 +198,7 @@ export const kugouSearch = async (q) => {
       albumId: String(song.album_id || ''),
       title: String(song.songname || ''),
       artist: String(song.singername || ''),
+      artists: song.singername ? [{ name: String(song.singername), id: '' }] : [],
       album: String(song.album_name || ''),
       duration: (Number(song.duration) || 0) * 1000,
       fee: (Number(song.pay_type) > 0 || Number(song.privilege) > 0) ? 1 : 0,
@@ -269,20 +271,38 @@ export const kugouLyric = async (hash, durationMs) => {
     .filter((item) => item && item.id && item.accesskey)
     .sort((a, b) => Math.abs((Number(a.duration) || 0) - (Number(durationMs) || 0))
       - Math.abs((Number(b.duration) || 0) - (Number(durationMs) || 0)))[0] || null;
-  if (!candidate) return { lrc: '', tlyric: '' };
+  if (!candidate) return { lrc: '', tlyric: '', words: [] };
+
+  // 优先取逐字 KRC；没有或解密失败再退回普通 LRC
+  try {
+    const krcUrl = 'https://lyrics.kugou.com/download?ver=1&client=pc&fmt=krc&charset=utf8&id='
+      + encodeURIComponent(candidate.id) + '&accesskey=' + encodeURIComponent(candidate.accesskey);
+    const krcRes = await fetch(krcUrl, { headers: { referer: REFERER, 'user-agent': UA, accept: 'application/json' } });
+    if (krcRes.ok) {
+      const krcBody = await krcRes.json().catch(() => null);
+      if (krcBody && krcBody.content) {
+        const krcText = await decryptKrc(krcBody.content);
+        const words = parseKrc(krcText);
+        if (words.length) return { lrc: wordLinesToLrc(words), tlyric: '', words };
+      }
+    }
+  } catch (e) {
+    /* 继续走 LRC 回退 */
+  }
+
   const url = 'https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id='
     + encodeURIComponent(candidate.id) + '&accesskey=' + encodeURIComponent(candidate.accesskey);
   const res = await fetch(url, { headers: { referer: REFERER, 'user-agent': UA, accept: 'application/json' } });
-  if (!res.ok) return { lrc: '', tlyric: '' };
+  if (!res.ok) return { lrc: '', tlyric: '', words: [] };
   const body = await res.json().catch(() => null);
   const content = body && typeof body.content === 'string' ? body.content : '';
-  if (!content) return { lrc: '', tlyric: '' };
+  if (!content) return { lrc: '', tlyric: '', words: [] };
   try {
     const bin = atob(content);
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    return { lrc: new TextDecoder().decode(bytes), tlyric: '' };
+    return { lrc: new TextDecoder().decode(bytes), tlyric: '', words: [] };
   } catch (e) {
-    return { lrc: '', tlyric: '' };
+    return { lrc: '', tlyric: '', words: [] };
   }
 };
 
@@ -563,6 +583,9 @@ const kugouTrack = (row, fallbackCover = '', fallbackAlbum = '') => {
     albumId: String(row.album_id || row.albumId || ''),
     title,
     artist,
+    artists: authors.length
+      ? authors.map((name) => ({ name: String(name), id: '' }))
+      : (artist ? [{ name: String(artist), id: '' }] : []),
     album: String(row.album_name || row.albumName || fallbackAlbum || ''),
     duration: micro > 0 ? micro : (Number(row.duration) || 0) * 1000,
     fee: Number(row.pay_type) > 0 || Number(row.privilege) > 0 ? 1 : 0,
@@ -646,6 +669,9 @@ export const kugouRankSongs = async (rankid, limit = 100) => {
       albumId: String(song.album_id || ''),
       title: String(song.songname || ''),
       artist: authors.join(' / ') || String(song.singername || ''),
+      artists: authors.length
+        ? authors.map((name) => ({ name: String(name), id: '' }))
+        : (song.singername ? [{ name: String(song.singername), id: '' }] : []),
       album: String(song.album_name || ''),
       duration: (Number(song.duration) || 0) * 1000,
       fee: Number(song.pay_type) > 0 || Number(song.privilege) > 0 ? 1 : 0,

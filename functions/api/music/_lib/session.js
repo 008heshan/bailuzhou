@@ -1,8 +1,8 @@
 /* ============================================================
    音乐站 · 后端会话
    平台凭证只在这里读写：前端拿不到，也不落 localStorage。
-   生产环境建议在 Cloudflare Pages 设置 MUSIC_SESSION_SECRET；
-   没设置时用内置密钥兜底，cookie 仍是 HttpOnly + Secure。
+   生产环境必须在 Cloudflare Pages 设置 MUSIC_SESSION_SECRET；
+   未设置时会话写入直接失败，避免使用公开兜底密钥。
    ============================================================ */
 
 const COOKIE_NAME = 'bz_music_session';
@@ -12,7 +12,6 @@ export const SESSION_COOKIES = {
   kugou: 'bz_music_session_kugou',
 };
 const MAX_AGE = 60 * 60 * 24 * 7;
-const FALLBACK_SECRET = 'bailuzhou::midnight-vinyl::session::v1::9f4c2d7a6e1b';
 
 const textEnc = new TextEncoder();
 const textDec = new TextDecoder();
@@ -34,7 +33,8 @@ const fromB64Url = (str) => {
 };
 
 const getKey = async (env) => {
-  const secret = (env && env.MUSIC_SESSION_SECRET) || FALLBACK_SECRET;
+  const secret = env && env.MUSIC_SESSION_SECRET;
+  if (!secret) throw new Error('MUSIC_SESSION_SECRET is not configured');
   if (keyCache && keyCache.secret === secret) return keyCache.key;
   const digest = await crypto.subtle.digest('SHA-256', textEnc.encode(secret));
   const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
