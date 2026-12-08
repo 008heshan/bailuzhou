@@ -2017,7 +2017,6 @@ import {
     renderQueue();
     switchPanelTab('queue');
     setHint('已载入「' + queueTitle + '」 · 轻触曲目播放');
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const openDiscoverItem = async (source, item, kind) => {
@@ -2303,7 +2302,6 @@ import {
     renderQueue();
     switchPanelTab('queue');
     setHint('已载入「' + queueTitle + '」 · 轻触曲目播放');
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const openMinePlaylist = async (item) => {
