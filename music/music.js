@@ -426,6 +426,27 @@
     return data;
   };
 
+  // 兼容旧内核：部分手机浏览器没有 AbortSignal.timeout，登录请求不能因此直接失败
+  const timeoutSignal = (ms) => {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      try { return AbortSignal.timeout(ms); } catch (e) { /* 继续降级 */ }
+    }
+    try {
+      const ctrl = new AbortController();
+      window.setTimeout(() => { try { ctrl.abort(); } catch (e) { /* 已结束 */ } }, ms);
+      return ctrl.signal;
+    } catch (e) {
+      return undefined;
+    }
+  };
+
+  const scrollPanelIntoView = (el) => {
+    if (!el || el.hidden) return;
+    try {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (e) { /* 老浏览器忽略 */ }
+  };
+
   /* ---------- 轻提示 ---------- */
   let toastTimer = 0;
   const showToast = (text, href) => {
@@ -2569,7 +2590,7 @@
         method: 'POST',
         headers: { Accept: 'application/json' },
         cache: 'no-store',
-        signal: AbortSignal.timeout(9000),
+        signal: timeoutSignal(12000),
       });
       const data = await res.json().catch(() => null);
       if (seq !== qqQrSeq) return;
@@ -2617,7 +2638,7 @@
     }
   };
 
-  const startQqQr = async () => {
+  const startQqQr = async (attempt = 0) => {
     const seq = ++qqQrSeq;
     clearTimeout(qqQrTimer);
     qqNetFails = 0;
@@ -2629,11 +2650,12 @@
     }
     if (qqQrRefresh) qqQrRefresh.hidden = true;
     qqQrStatus.textContent = '正在生成二维码…';
+    scrollPanelIntoView(qqQrPanel);
 
     try {
       const data = await fetchJson('/api/music/auth/qq/qr', {
         method: 'POST',
-        signal: AbortSignal.timeout(9000),
+        signal: timeoutSignal(15000),
       });
       if (seq !== qqQrSeq) return;
       if (!data || !data.image) throw new Error('no_qr');
@@ -2643,14 +2665,29 @@
       qqQrTimer = window.setTimeout(pollQqQr, 800);
     } catch (e) {
       if (seq !== qqQrSeq) return;
-      qqQrStatus.textContent = '二维码没有生成，点下面刷新。';
+      // 网络抖动时静默再试一次
+      if (attempt < 1) {
+        window.setTimeout(() => {
+          if (seq === qqQrSeq) startQqQr(attempt + 1);
+        }, 700);
+        return;
+      }
+      qqQrStatus.textContent = '二维码没有生成，点下面刷新再试。';
       qqQrRefresh.hidden = false;
       qqQrOn = false;
     }
   };
 
-  if (qqLoginBtn) qqLoginBtn.addEventListener('click', startQqQr);
-  if (qqQrRefresh) qqQrRefresh.addEventListener('click', startQqQr);
+  if (qqLoginBtn) qqLoginBtn.addEventListener('click', () => startQqQr());
+  if (qqQrRefresh) qqQrRefresh.addEventListener('click', () => startQqQr());
+  if (qqQrImg) {
+    qqQrImg.addEventListener('error', () => {
+      if (!qqQrOn || platformModal.hidden || (qqQrPanel && qqQrPanel.hidden)) return;
+      qqQrImg.hidden = true;
+      qqQrStatus.textContent = '二维码图片没有加载，点下面刷新。';
+      qqQrRefresh.hidden = false;
+    });
+  }
   if (qqCookieBtn) qqCookieBtn.addEventListener('click', loginWithQqCookie);
   if (qqLogout) {
     qqLogout.addEventListener('click', async () => {
@@ -2760,7 +2797,7 @@
         method: 'POST',
         headers: { Accept: 'application/json' },
         cache: 'no-store',
-        signal: AbortSignal.timeout(9000),
+        signal: timeoutSignal(12000),
       });
       const data = await res.json().catch(() => null);
       if (seq !== kgQrSeq || key !== kgQrKey) return;
@@ -2809,7 +2846,7 @@
     }
   };
 
-  const startKugouQr = async () => {
+  const startKugouQr = async (attempt = 0) => {
     const seq = ++kgQrSeq;
     clearTimeout(kgQrTimer);
     kgNetFails = 0;
@@ -2820,11 +2857,12 @@
     }
     if (kugouQrRefresh) kugouQrRefresh.hidden = true;
     kugouQrStatus.textContent = '正在生成二维码…';
+    scrollPanelIntoView(kugouQrPanel);
 
     try {
       const data = await fetchJson('/api/music/auth/kugou/qr', {
         method: 'POST',
-        signal: AbortSignal.timeout(9000),
+        signal: timeoutSignal(15000),
       });
       if (seq !== kgQrSeq) return;
       if (!data || !data.key || !data.image) throw new Error('no_key');
@@ -2835,13 +2873,28 @@
       kgQrTimer = window.setTimeout(pollKugouQr, 800);
     } catch (e) {
       if (seq !== kgQrSeq) return;
-      kugouQrStatus.textContent = '二维码没有生成，点下面刷新。';
+      // 网络抖动时静默再试一次
+      if (attempt < 1) {
+        window.setTimeout(() => {
+          if (seq === kgQrSeq) startKugouQr(attempt + 1);
+        }, 700);
+        return;
+      }
+      kugouQrStatus.textContent = '二维码没有生成，点下面刷新再试。';
       kugouQrRefresh.hidden = false;
     }
   };
 
-  if (kugouLoginBtn) kugouLoginBtn.addEventListener('click', startKugouQr);
-  if (kugouQrRefresh) kugouQrRefresh.addEventListener('click', startKugouQr);
+  if (kugouLoginBtn) kugouLoginBtn.addEventListener('click', () => startKugouQr());
+  if (kugouQrRefresh) kugouQrRefresh.addEventListener('click', () => startKugouQr());
+  if (kugouQrImg) {
+    kugouQrImg.addEventListener('error', () => {
+      if (platformModal.hidden || (kugouQrPanel && kugouQrPanel.hidden)) return;
+      kugouQrImg.hidden = true;
+      kugouQrStatus.textContent = '二维码图片没有加载，点下面刷新。';
+      kugouQrRefresh.hidden = false;
+    });
+  }
   if (kugouCookieBtn) kugouCookieBtn.addEventListener('click', loginWithKugouCookie);
   if (kugouLogout) {
     kugouLogout.addEventListener('click', async () => {
@@ -2872,25 +2925,40 @@
   const loadQrLib = () => {
     if (window.QRCode) return Promise.resolve();
     if (!qrLibPromise) {
+      let script = null;
       qrLibPromise = new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = '/music/qrcode.min.js';
-        s.async = true;
-        s.onload = () => (window.QRCode ? resolve() : reject(new Error('qr_lib')));
-        s.onerror = () => reject(new Error('qr_lib'));
-        document.head.appendChild(s);
+        script = document.createElement('script');
+        script.src = '/music/qrcode.min.js';
+        script.async = true;
+        script.onload = () => (window.QRCode ? resolve() : reject(new Error('qr_lib')));
+        script.onerror = () => reject(new Error('qr_lib'));
+        document.head.appendChild(script);
+      }).catch((err) => {
+        // 失败后清掉缓存和坏脚本，下次「刷新二维码」可以重新抓取
+        qrLibPromise = null;
+        if (script && script.parentNode) script.parentNode.removeChild(script);
+        throw err;
       });
     }
     return qrLibPromise;
   };
 
-  const fetchQrKey = async () => {
-    const data = await fetchJson('/api/music/auth/netease/qr', {
-      method: 'POST',
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!data || !data.key || !data.url) throw new Error('no_key');
-    return { key: data.key, url: data.url, token: data.token || '', ts: Date.now() };
+  const fetchQrKey = async (attempt = 0) => {
+    try {
+      const data = await fetchJson('/api/music/auth/netease/qr', {
+        method: 'POST',
+        signal: timeoutSignal(15000),
+      });
+      if (!data || !data.key || !data.url) throw new Error('no_key');
+      return { key: data.key, url: data.url, token: data.token || '', ts: Date.now() };
+    } catch (e) {
+      // 网络抖动时自动再试一次，别让二维码一直出不来
+      if (attempt < 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        return fetchQrKey(attempt + 1);
+      }
+      throw e;
+    }
   };
 
   const prefetchQr = () => {
@@ -2944,7 +3012,7 @@
       // 直接读响应体：服务端可能用 502 带回 no_cookie / 新 token，
       // 不能因为状态码不是 200 就把这些信息丢掉。
       const res = await fetch('/api/music/auth/netease/qr-status?key=' + encodeURIComponent(key) + tokenQuery, {
-        signal: AbortSignal.timeout(8000),
+        signal: timeoutSignal(12000),
         headers: { Accept: 'application/json' },
         cache: 'no-store',
       });
@@ -3018,6 +3086,14 @@
     qrBox.replaceChildren();
     qrStatus.textContent = '正在生成二维码…';
     qrRefresh.hidden = true;
+    scrollPanelIntoView(qrPanel);
+
+    // 兜底：二维码库或接口卡住时，别让面板永远停在“正在生成”
+    const watchdog = window.setTimeout(() => {
+      if (seq !== qrSeq || qrBox.childElementCount) return;
+      qrStatus.textContent = '二维码没有生成，点下面刷新再试。';
+      qrRefresh.hidden = false;
+    }, 16000);
 
     const libPromise = loadQrLib();
     try {
@@ -3037,8 +3113,10 @@
       qrTimer = window.setTimeout(pollQr, 700);
     } catch (e) {
       if (seq !== qrSeq) return;
-      qrStatus.textContent = '二维码没有生成，稍后再试。';
+      qrStatus.textContent = '二维码没有生成，点下面刷新再试。';
       qrRefresh.hidden = false;
+    } finally {
+      window.clearTimeout(watchdog);
     }
   };
 
@@ -3112,7 +3190,15 @@
     if (close) close.focus();
     loadQrLib().catch(() => {});
     refreshPlatformSession().then(() => {
-      if (!platformUser) prefetchQr();
+      if (platformModal.hidden) return;
+      // 打开弹窗就直接摆出当前音源的二维码，不用再点一次「扫码登录」
+      if (searchSource === 'qq' && !qqUser) {
+        if (qqQrPanel && (qqQrPanel.hidden || !qqQrImg.getAttribute('src'))) startQqQr();
+      } else if (searchSource === 'kugou' && !kugouUser) {
+        if (kugouQrPanel && (kugouQrPanel.hidden || !kugouQrImg.getAttribute('src'))) startKugouQr();
+      } else if (!platformUser && qrPanel.hidden) {
+        startQr();
+      }
     });
   };
 
