@@ -423,6 +423,187 @@ export const kugouTokenLogin = async ({ userid, token, device, cookie }) => {
   };
 };
 
+/* ---------- 我的音乐库（云歌单） ---------- */
+
+const webSignature = (params, body) => {
+  const material = WEB_SIGN_KEY
+    + Object.keys(params).sort().map((key) => key + '=' + params[key]).join('')
+    + (body || '')
+    + WEB_SIGN_KEY;
+  return md5(material);
+};
+
+const kugouCloudRequest = async (path, values, body, creds) => {
+  const device = String((creds && creds.device) || '').replace(/[^A-Za-z0-9-]/g, '');
+  const mid = cookieValue(creds && creds.cookie, 'kg_mid') || device;
+  if (!mid) throw new Error('no_device');
+  const now = String(Date.now());
+  const params = {
+    appid: '1014',
+    srcappid: '2919',
+    clientver: '20000',
+    clienttime: now,
+    mid,
+    uuid: now,
+    dfid: (creds && creds.dfid) || '-',
+    userid: String(creds.userid),
+    token: String(creds.token),
+    ...values,
+  };
+  const text = JSON.stringify(body || {});
+  params.signature = webSignature(params, text);
+  const url = 'https://gateway.kugou.com' + path + '?' + new URLSearchParams(params).toString();
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      referer: REFERER,
+      'user-agent': UA,
+      accept: 'application/json',
+      'content-type': 'application/json',
+      cookie: creds.cookie || '',
+      mid,
+      clienttime: now,
+      'x-router': 'cloudlist.service.kugou.com',
+    },
+    body: text,
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const root = await res.json().catch(() => null);
+  if (!root || Number(root.status) !== 1) {
+    throw new Error('kugou_' + (root && (root.error_code || root.err_code) || 'failed'));
+  }
+  return root.data && typeof root.data === 'object' ? root.data : {};
+};
+
+const kugouAuthors = (row) => (
+  Array.isArray(row.authors)
+    ? row.authors.map((item) => item && (item.author_name || item.name)).filter(Boolean)
+    : []
+);
+
+const kugouImage = (value) => fixImage(value);
+export { kugouImage };
+
+export const kugouLibrary = async (creds) => {
+  if (!creds || !creds.userid || !creds.token) return { playlists: [], albums: [] };
+  const rows = [];
+  let total = 0;
+  for (let page = 1; page <= 20; page += 1) {
+    const data = await kugouCloudRequest('/v7/get_all_list', { plat: '1' }, {
+      userid: Number(creds.userid),
+      token: creds.token,
+      total_ver: 0,
+      type: 2,
+      page,
+      pagesize: 50,
+    }, creds);
+    const list = Array.isArray(data.info) ? data.info : [];
+    list.forEach((row) => { if (row && typeof row === 'object') rows.push(row); });
+    total = (Number(data.list_count) || 0) + (Number(data.collect_count) || 0);
+    if (!list.length || (total > 0 && rows.length >= total) || (total <= 0 && list.length < 50)) break;
+  }
+
+  const playlists = [];
+  const albums = [];
+  const seen = new Set();
+  rows.forEach((row) => {
+    if (Number(row.is_del) === 1) return;
+    const listid = Number(row.listid) || 0;
+    if (listid <= 0) return;
+    const title = String(row.name || '').trim();
+    if (!title) return;
+    const artists = kugouAuthors(row);
+    const owned = Number(row.type) === 0;
+    const liked = Number(row.is_def) === 2;
+    const isAlbum = !owned && artists.length > 0;
+    const id = (isAlbum ? 'kualbum:' : 'list:') + listid;
+    if (seen.has(id)) return;
+    seen.add(id);
+    const cover = kugouImage(row.pic);
+    const count = Number(row.count) || 0;
+    if (isAlbum) {
+      albums.push({ id, title, cover, artist: artists.join(' / '), size: count });
+      return;
+    }
+    playlists.push({
+      id,
+      title,
+      cover,
+      trackCount: count,
+      specialType: liked ? 5 : 0,
+      subscribed: !owned,
+      creator: '',
+    });
+  });
+  playlists.sort((a, b) => (b.specialType === 5 ? 1 : 0) - (a.specialType === 5 ? 1 : 0)
+    || (a.subscribed ? 1 : 0) - (b.subscribed ? 1 : 0));
+
+  return { playlists, albums };
+};
+
+const kugouTrack = (row, fallbackCover = '', fallbackAlbum = '') => {
+  if (!row || typeof row !== 'object') return null;
+  const hash = String(row.hash || row.Hash || row.filehash || row.FileHash || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{32}$/.test(hash)) return null;
+  const filename = String(row.filename || row.fileName || '');
+  let title = String(row.songname || row.SongName || row.audio_name || '').trim();
+  if (!title && filename.includes(' - ')) title = filename.split(' - ').slice(1).join(' - ');
+  const authors = kugouAuthors(row);
+  let artist = authors.join(' / ');
+  if (!artist) artist = String(row.singername || '').trim();
+  if (!artist && filename.includes(' - ')) artist = filename.split(' - ')[0];
+  const unionCover = row.trans_param && row.trans_param.union_cover;
+  const cover = kugouImage(row.imgurl || row.album_sizable_cover || row.sizable_cover || unionCover || fallbackCover);
+  const micro = Number(row.timelen || row.timeLen) || 0;
+  return {
+    source: 'kugou',
+    id: hash,
+    mediaId: '',
+    albumId: String(row.album_id || row.albumId || ''),
+    title,
+    artist,
+    album: String(row.album_name || row.albumName || fallbackAlbum || ''),
+    duration: micro > 0 ? micro : (Number(row.duration) || 0) * 1000,
+    fee: Number(row.pay_type) > 0 || Number(row.privilege) > 0 ? 1 : 0,
+    cover,
+  };
+};
+
+export { kugouTrack };
+
+export const kugouCloudTracks = async (creds, listid, limit = 200, fallbackCover = '') => {
+  if (!creds || !creds.userid || !creds.token) throw new Error('login_required');
+  if (!/^\d{1,20}$/.test(String(listid || ''))) throw new Error('bad_id');
+  const songs = [];
+  const seen = new Set();
+  for (let page = 1; page <= 20 && songs.length < limit; page += 1) {
+    const data = await kugouCloudRequest('/v4/get_list_all_file', { plat: '1' }, {
+      userid: Number(creds.userid),
+      token: creds.token,
+      listid: Number(listid),
+      area_code: 1,
+      show_relate_goods: 0,
+      allplatform: 1,
+      show_cover: 1,
+      type: 0,
+      page,
+      pagesize: 50,
+    }, creds);
+    const list = Array.isArray(data.info) ? data.info : [];
+    list.forEach((row) => {
+      const track = kugouTrack(row, fallbackCover);
+      if (track && !seen.has(track.id)) {
+        seen.add(track.id);
+        songs.push(track);
+      }
+    });
+    const total = Number(data.count) || 0;
+    if (!list.length || list.length < 50 || (total > 0 && songs.length >= total)) break;
+  }
+  return songs.slice(0, limit);
+};
+
 /* ---------- 发现：排行榜 ---------- */
 const fixImage = (value) => {
   const url = String(value || '').replace('{size}', '300').replace(/^http:/, 'https:');

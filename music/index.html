@@ -9,7 +9,7 @@
 <style>html,body{margin:0;background:#070a10;color:#ece7dc}</style>
 <link rel="canonical" href="https://bailuzhou.top/music/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23070a10'/%3E%3Ccircle cx='50' cy='50' r='22' fill='none' stroke='%23d8b26b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23d8b26b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/music/music.css?v=d8acd93f">
+<link rel="stylesheet" href="/music/music.css?v=2dfddff9">
 <link rel="prefetch" href="/music/qrcode.min.js">
 <link rel="preconnect" href="https://y.gtimg.cn" crossorigin>
 <link rel="preconnect" href="https://isure.stream.qqmusic.qq.com" crossorigin>
@@ -87,7 +87,7 @@
   <section class="m-stage" aria-label="正在播放">
     <div class="stage-head">
       <p class="m-kicker">SIDE A / NOW PLAYING</p>
-      <span class="stage-source" id="sourceLabel">网易云 · 公开曲库</span>
+      <span class="stage-source" id="sourceLabel">等待播放</span>
     </div>
 
     <div class="deck-visual" id="deckVisual">
@@ -116,11 +116,11 @@
       <div class="panel-head">
         <div>
           <p class="panel-kicker" id="panelKicker">QUEUE</p>
-          <h2 id="panelTitle">今日唱片</h2>
+          <h2 id="panelTitle">发现</h2>
         </div>
         <div class="panel-tools">
           <span class="source-chip" id="sourceChip"><i aria-hidden="true"></i>网易云</span>
-          <button class="back-today" id="backBtn" type="button" hidden>返回今日唱片</button>
+          <button class="back-today" id="backBtn" type="button" hidden>返回发现</button>
         </div>
       </div>
 
@@ -134,7 +134,7 @@
       <div class="panel-body">
         <div class="panel-topline" id="panelTopline">
           <button class="panel-back" id="panelBack" type="button" hidden><span aria-hidden="true">←</span> 返回</button>
-          <div class="queue-meta" id="queueMeta">今日唱片 · 0 首</div>
+          <div class="queue-meta" id="queueMeta">播放队列 · 0 首</div>
         </div>
         <div class="tracklist" id="trackList" role="tabpanel" aria-labelledby="tabQueue"></div>
 
@@ -185,6 +185,33 @@
               <div class="discover-grid my-grid" id="myAlbumGrid"></div>
             </section>
           </div>
+        </div>
+
+        <div class="detail-panel" id="detailPanel" role="tabpanel" hidden>
+          <div class="detail-hero">
+            <div class="detail-cover" id="detailCover"><span aria-hidden="true">♪</span></div>
+            <div class="detail-info">
+              <p class="detail-kicker" id="detailKicker">ALBUM</p>
+              <h3 id="detailName">专辑</h3>
+              <p class="detail-meta" id="detailMeta"></p>
+              <p class="detail-brief" id="detailBrief" hidden></p>
+              <div class="detail-actions">
+                <button class="detail-play" id="detailPlay" type="button" disabled>播放全部</button>
+              </div>
+            </div>
+          </div>
+          <section class="detail-section" id="detailSongsSection">
+            <div class="detail-section-head">
+              <span id="detailSongsTitle">曲目</span>
+              <em id="detailSongsCount"></em>
+            </div>
+            <div class="tracklist" id="detailTrackList"></div>
+            <p class="lyrics-empty" id="detailSongsEmpty" hidden>正在载入…</p>
+          </section>
+          <section class="detail-section" id="detailAlbumsSection" hidden>
+            <div class="detail-section-head"><span>专辑</span></div>
+            <div class="discover-grid detail-album-grid" id="detailAlbumGrid"></div>
+          </section>
         </div>
 
         <div class="lyrics-panel" id="lyricsPanel" role="tabpanel" aria-labelledby="tabLyrics" hidden>
@@ -254,8 +281,8 @@
       <img id="miniCover" src="/music/covers/1.jpg" alt="" width="48" height="48">
     </button>
     <div class="player-meta">
-      <b class="player-title" id="trackTitle">我想（正式版）</b>
-      <small id="trackArtist">法老 / 泠风</small>
+      <b class="player-title" id="trackTitle">还没有播放</b>
+      <small id="trackArtist">从发现页挑一首</small>
       <p class="player-hint" id="deckHint" aria-live="polite">轻触唱片开始 · 免费曲目完整播放</p>
     </div>
   </div>
@@ -349,7 +376,7 @@
       <span class="platform-mark"><img src="/music/logos/qqmusic.png" alt="" width="24" height="24"></span>
       <div class="platform-body">
         <b>QQ 音乐</b>
-        <small>官方扫码 · 会员曲目按账号权益播放</small>
+        <small>QQ 音乐 App 扫码 · 会员曲目按账号权益播放</small>
       </div>
       <button class="platform-action" id="qqLoginBtn" type="button">扫码登录</button>
     </div>
@@ -456,6 +483,6 @@
   </div>
 </div>
 
-<script src="/music/music.js?v=d8acd93f" defer></script>
+<script src="/music/music.js?v=2dfddff9" defer></script>
 </body>
 </html>

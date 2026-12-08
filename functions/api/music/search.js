@@ -7,7 +7,7 @@ const HEADERS = {
 };
 
 const LIMIT = 30;
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 
 const json = (data, status = 200, cache = 'no-store') => new Response(JSON.stringify(data), {
   status,
@@ -90,12 +90,14 @@ export async function onRequestGet({ request, waitUntil }) {
   }
 
   const covers = {};
+  const details = {};
   raw.forEach((song) => {
     const pic = song?.al?.picUrl || song?.album?.picUrl || '';
     if (pic) covers[song.id] = pic;
+    details[song.id] = song;
   });
 
-  const missing = raw.filter((song) => !covers[song.id]).map((song) => song.id).filter(Boolean);
+  const missing = raw.filter((song) => !covers[song.id] || !Number(song.dt || song.duration)).map((song) => song.id).filter(Boolean);
   if (missing.length) {
     try {
       const detailRes = await fetch(
@@ -105,23 +107,30 @@ export async function onRequestGet({ request, waitUntil }) {
       if (detailRes.ok) {
         const detail = await detailRes.json();
         (detail.songs || []).forEach((song) => {
-          covers[song.id] = song?.album?.picUrl || '';
+          if (!covers[song.id]) covers[song.id] = song?.album?.picUrl || '';
+          // 详情接口的 dt 是官方时长，独立于播放权限，能补上搜索接口缺的时长
+          if (!Number(details[song.id]?.dt || details[song.id]?.duration) && Number(song.dt || song.duration)) {
+            details[song.id] = { ...details[song.id], dt: Number(song.dt || song.duration) };
+          }
         });
       }
     } catch (e) {
-      /* 封面失败不影响搜索结果 */
+      /* 封面 / 时长补全失败不影响搜索结果 */
     }
   }
 
   const songs = raw.map((song) => {
     const artists = song.ar || song.artists || [];
     const album = song.al || song.album || {};
+    const detail = details[song.id] || {};
     return {
       id: song.id,
       name: song.name || '',
       artist: artists.map((a) => a.name).filter(Boolean).join(' / '),
+      artistId: String((artists[0] && artists[0].id) || ''),
       album: album.name || '',
-      duration: song.dt || song.duration || 0,
+      albumId: String(album.id || ''),
+      duration: Number(song.dt || song.duration || detail.dt || detail.duration) || 0,
       // 1 = VIP，4 = 付费专辑，8 = 免费低码率，不能把 8 当 VIP
       fee: Number(song.fee) || 0,
       cover: covers[song.id] || '',
