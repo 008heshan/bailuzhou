@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机器投影 · 白鹭洲</title>
+<meta name="description" content="把 Litematica 的 .litematic 投影文件拖进浏览器，直接查看 3D 预览。文件只在本机解析，不会上传。">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="projection-three" content="/assets/three.module.min.js?v=24da7014">
+<meta name="projection-worker" content="/assets/projection-worker.js?v=24da7014">
+<meta name="projection-meta" content="/assets/mc/meta.json?v=24da7014">
+<meta name="projection-atlas" content="/assets/mc/atlas.png?v=24da7014">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/style.css?v=24da7014">
+<script>document.documentElement.className += ' js';</script>
+
+  <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
+  <meta property="og:site_name" content="白鹭洲">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="机器投影 · 白鹭洲">
+  <meta property="og:description" content="把 .litematic 投影拖进浏览器，直接查看 3D 预览。文件只在本机解析，不会上传。">
+  <meta property="og:url" content="https://bailuzhou.top/main/projection/">
+  <meta property="og:image" content="https://bailuzhou.top/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://bailuzhou.top/main/projection/">
+</head>
+<body class="projection-page">
+
+<header class="proj-top">
+  <div class="proj-top-left">
+    <a class="proj-brand" href="/main/" aria-label="回到白鹭洲主站">
+      <span class="proj-mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 100 100">
+          <path d="M26 68c16 0 24-11 24-24 0 13 8 24 24 24" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="proj-brand-cn">白鹭洲</span>
+    </a>
+    <i class="proj-top-line" aria-hidden="true"></i>
+    <a class="proj-top-current" href="/main/projection/" aria-current="page">机器投影</a>
+  </div>
+  <span class="proj-top-note">原版材质 · 本地解析</span>
+</header>
+
+<main class="proj-main">
+  <div class="proj-layout">
+      <div class="proj-stage" id="projStage">
+        <canvas id="projCanvas" aria-label="投影的 3D 预览。拖动可以旋转，滚轮可以缩放，右键拖动可以平移。"></canvas>
+
+        <div class="proj-empty" id="projEmpty">
+          <label class="proj-drop" id="projDrop" for="projFile" tabindex="0">
+            <span class="proj-cube" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.8 20.2 7v10L12 21.2 3.8 17V7L12 2.8Z"/>
+                <path d="M3.8 7 12 11.2 20.2 7M12 11.2v10"/>
+              </svg>
+            </span>
+            <b>把投影拖进来</b>
+            <span>或点这里选择 .litematic 文件</span>
+            <em>文件只在浏览器里解析，不会上传</em>
+          </label>
+          <input id="projFile" type="file" accept=".litematic" hidden>
+        </div>
+
+        <div class="proj-loading" id="projLoading" hidden aria-live="polite">
+          <div class="proj-loading-inner">
+            <span class="proj-spinner" aria-hidden="true"></span>
+            <b id="projStageText">正在读取文件</b>
+            <span class="proj-bar" aria-hidden="true"><i id="projBar"></i></span>
+          </div>
+        </div>
+
+        <div class="proj-error" id="projError" hidden>
+          <div class="proj-error-card">
+            <b>没能读出这个投影</b>
+            <p id="projErrorText">换一个文件再试试。</p>
+            <button class="btn btn-ghost" type="button" id="projRetry">换一个文件</button>
+          </div>
+        </div>
+
+        <div class="proj-hud" id="projHud" hidden>
+          <span class="proj-tag" id="projTagSize">—</span>
+          <span class="proj-tag" id="projTagBlocks">—</span>
+        </div>
+
+        <div class="proj-tools" id="projTools" hidden>
+          <button class="proj-tool" type="button" id="projReset">重置视角</button>
+          <button class="proj-tool" type="button" id="projChange">换个文件</button>
+        </div>
+
+        <p class="proj-hint" id="projHint" hidden>拖动旋转 · 滚轮缩放 · 右键平移</p>
+      </div>
+
+      <aside class="proj-side">
+        <div class="proj-side-head">
+          <span class="proj-side-kicker">文件</span>
+          <h2 id="projName">还没有选择文件</h2>
+          <p id="projSub">支持 Litematica 导出的 .litematic。文件只在本机解析，不会上传。</p>
+        </div>
+
+        <div class="proj-facts" id="projFacts" hidden>
+          <span class="k">尺寸</span><b id="projDim">—</b>
+          <span class="k">方块</span><b id="projBlockCount">—</b>
+          <span class="k">可见面</span><b id="projFaceCount">—</b>
+          <span class="k">区域</span><b id="projRegionCount">—</b>
+          <span class="k">文件</span><b id="projFileSize">—</b>
+        </div>
+
+        <div class="proj-layers" id="projLayers" hidden>
+          <div class="proj-layers-head">
+            <span class="proj-side-kicker">显示层</span>
+            <span class="proj-layers-label" id="projLayerLabel">全部</span>
+          </div>
+          <div class="proj-layer-modes" role="group" aria-label="显示层模式">
+            <button type="button" class="proj-layer-btn is-on" data-layer-mode="all">全部</button>
+            <button type="button" class="proj-layer-btn" data-layer-mode="single">单层</button>
+            <button type="button" class="proj-layer-btn" data-layer-mode="above">之上</button>
+            <button type="button" class="proj-layer-btn" data-layer-mode="below">之下</button>
+            <button type="button" class="proj-layer-btn" data-layer-mode="range">区间</button>
+          </div>
+          <div class="proj-layer-sliders" id="projLayerSliders" hidden>
+            <label class="proj-layer-row">
+              <span>层</span>
+              <input type="range" id="projLayerStart" min="1" max="1" value="1" aria-label="选择显示层">
+              <b id="projLayerStartText">1</b>
+            </label>
+            <label class="proj-layer-row" id="projLayerEndRow" hidden>
+              <span>至</span>
+              <input type="range" id="projLayerEnd" min="1" max="1" value="1" aria-label="选择结束层">
+              <b id="projLayerEndText">1</b>
+            </label>
+          </div>
+        </div>
+
+        <div class="proj-materials-wrap" id="projMaterialsWrap" hidden>
+          <div class="proj-materials-head">
+            <span class="proj-side-kicker">材料清单</span>
+            <span class="proj-materials-count" id="projMaterialsCount">—</span>
+          </div>
+          <div class="proj-materials" id="projMaterials"></div>
+        </div>
+
+        <div class="proj-side-note">
+          <p>方块模型和材质来自 Minecraft 原版资源包，版权归 Mojang 所有。</p>
+          <p>告示牌、旗帜、头颅等由方块实体渲染的方块仍按整方块近似显示。</p>
+          <p>手机上单指旋转，双指缩放和平移。</p>
+        </div>
+      </aside>
+  </div>
+</main>
+
+<script src="/assets/app.js?v=24da7014" defer></script>
+<script src="/assets/projection-core.js?v=24da7014" defer></script>
+<script src="/assets/projection.js?v=24da7014" defer></script>
+</body>
+</html>

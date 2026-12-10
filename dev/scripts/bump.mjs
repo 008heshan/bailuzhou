@@ -19,7 +19,7 @@ const walk = (dir, out = []) => {
     const full = join(dir, name);
     const st = statSync(full);
     if (st.isDirectory()) walk(full, out);
-    else if (/\.(css|js|mjs)$/.test(name)) out.push(full);
+    else if (/\.(css|js|mjs|json|png)$/.test(name)) out.push(full);
   }
   return out;
 };

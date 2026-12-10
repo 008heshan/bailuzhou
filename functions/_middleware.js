@@ -30,6 +30,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "media-src 'self' https:",
+  "worker-src 'self'",
   "connect-src 'self' https://uunkxpdefnwvdhtfngvt.supabase.co https://api.mcsrvstat.us",
   "font-src 'self' data:",
   "object-src 'none'",
