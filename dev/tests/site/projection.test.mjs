@@ -197,3 +197,27 @@ test('机器投影：不是 litematic 的文件会给出明确错误', async () 
     (err) => err && (err.code === 'bad-format' || err.code === 'bad-nbt')
   );
 });
+
+test('机器投影：投影库入口、上传逻辑和数据库迁移都已就位', () => {
+  const root = path.resolve('C:/Users/Administrator/Desktop/bailuzhou');
+  const html = fs.readFileSync(path.join(root, 'main/projection/index.html'), 'utf8');
+  assert.match(html, /id="projLibBtn"/);
+  assert.match(html, /id="projLibList"/);
+  assert.match(html, /id="projUploadForm"/);
+  assert.match(html, /id="projDownload"/);
+  assert.match(html, /assets\/auth\.js/);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'dev/supabase/manifest.json'), 'utf8'));
+  assert.ok(manifest.files.includes('phase13-projections.sql'));
+
+  const sql = fs.readFileSync(path.join(root, 'dev/supabase/phase13-projections.sql'), 'utf8');
+  assert.match(sql, /create table if not exists public\.projections/);
+  assert.match(sql, /projection-limit/);
+  assert.match(sql, /bucket_id = 'projections'/);
+
+  const js = fs.readFileSync(path.join(root, 'assets/projection.js'), 'utf8');
+  assert.match(js, /LIB_BUCKET = 'projections'/);
+  assert.match(js, /const loadLibrary = async/);
+  assert.match(js, /const submitShare = async/);
+  assert.match(js, /const downloadProjection = async/);
+});

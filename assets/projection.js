@@ -27,6 +27,7 @@
     tools: $('projTools'),
     reset: $('projReset'),
     change: $('projChange'),
+    download: $('projDownload'),
     hint: $('projHint'),
     name: $('projName'),
     sub: $('projSub'),
@@ -48,6 +49,26 @@
     materialsWrap: $('projMaterialsWrap'),
     materials: $('projMaterials'),
     materialsCount: $('projMaterialsCount'),
+    libBtn: $('projLibBtn'),
+    shareBtn: $('projShareBtn'),
+    drawer: $('projDrawer'),
+    drawerClose: $('projDrawerClose'),
+    libRefresh: $('projLibRefresh'),
+    libState: $('projLibState'),
+    libList: $('projLibList'),
+    libCount: $('projLibCount'),
+    uploadModal: $('projUploadModal'),
+    uploadClose: $('projUploadClose'),
+    uploadGuest: $('projUploadGuest'),
+    uploadForm: $('projUploadForm'),
+    shareFile: $('projShareFile'),
+    sharePick: $('projSharePick'),
+    shareTitle: $('projShareTitle'),
+    shareNote: $('projShareNote'),
+    shareFileInfo: $('projShareFileInfo'),
+    uploadStatus: $('projUploadStatus'),
+    shareSubmit: $('projShareSubmit'),
+    shareCancel: $('projShareCancel'),
   };
 
   const meta = (name) => (document.querySelector('meta[name="' + name + '"]') || {}).content || '';
@@ -59,6 +80,26 @@
     return Math.max(1, Math.round(n / 1024)) + ' KB';
   };
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  /* ---------- 投影库 ---------- */
+  const backend = window.BAILUZHOU_BACKEND || {};
+  const API_BASE = String(backend.url || '').replace(/\/+$/, '');
+  const ANON_KEY = String(backend.anonKey || '');
+  const LIB_BUCKET = 'projections';
+  const LIB_MAX_FILE = 32 * 1024 * 1024;
+  const LIB_MAX_ITEMS = 20;
+  const LIB_SELECT = 'id,user_id,author_name,title,note,file_path,file_name,file_size,dim_x,dim_y,dim_z,blocks,created_at';
+
+  let libItems = [];
+  let libLoaded = false;
+  let libBusy = false;
+  let libError = '';
+  let currentUserId = null;
+  let loadedRemoteId = null;
+  let loadedRemote = null;
+  let shareFile = null;
+  let shareResult = null;
+  let shareBusy = false;
 
   /* ---------- Three.js ---------- */
   let THREE = null;
@@ -664,7 +705,7 @@
     applyLayerClip();
   };
 
-  const showModel = (result, file, assets) => {
+  const showModel = (result, file, assets, remote) => {
     disposeModel();
 
     els.empty.hidden = true;
@@ -678,14 +719,22 @@
     els.hudBlocks.textContent = fmtInt(result.blocks) + ' 方块';
 
     const fallbackName = String(file.name || '').replace(/\.litematic$/i, '');
-    const title = result.meta.name || fallbackName || '未命名投影';
+    const title = (remote && remote.title) || result.meta.name || fallbackName || '未命名投影';
     els.name.textContent = title;
 
     const bits = [];
-    if (result.meta.author) bits.push('作者 ' + result.meta.author);
+    if (remote) {
+      bits.push('作者 ' + (remote.author_name || '岛民'));
+      bits.push('投影库分享');
+    } else if (result.meta.author) {
+      bits.push('作者 ' + result.meta.author);
+    }
     bits.push(file.name);
     if (result.meta.version) bits.push('格式 v' + result.meta.version);
     els.sub.textContent = bits.join(' · ');
+    loadedRemoteId = remote ? remote.id : null;
+    loadedRemote = remote || null;
+    els.download.hidden = !remote;
 
     els.facts.hidden = false;
     els.dim.textContent = dims(result.size);
@@ -718,6 +767,530 @@
     startLoop();
   };
 
+  /* ---------- 投影库 ---------- */
+  const fmtDate = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const diff = Date.now() - d.getTime();
+    if (diff < 60 * 1000) return '刚刚';
+    if (diff < 60 * 60 * 1000) return Math.floor(diff / 60000) + ' 分钟前';
+    if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + ' 小时前';
+    if (diff < 7 * 24 * 60 * 60 * 1000) return Math.floor(diff / 86400000) + ' 天前';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+
+  const monthKey = () => {
+    const d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0');
+  };
+
+  const libFileUrl = (path) => API_BASE + '/storage/v1/object/public/' + LIB_BUCKET + '/'
+    + String(path || '').split('/').map(encodeURIComponent).join('/');
+
+  const libHeaders = () => ({ apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY });
+
+  const authReady = async () => {
+    const api = window.BZAuth;
+    if (!api) return null;
+    try { await api.ready; } catch (e) { return null; }
+    return api;
+  };
+
+  const sessionUserId = (api) => {
+    const st = api && api.state;
+    return st && st.session && st.session.user ? st.session.user.id : null;
+  };
+
+  const setLibState = (text, isError) => {
+    els.libState.hidden = !text;
+    els.libState.textContent = text || '';
+    els.libState.classList.toggle('is-error', !!isError);
+    if (text) els.libList.hidden = true;
+  };
+
+  const renderLibrary = () => {
+    els.libList.textContent = '';
+    if (libError) {
+      setLibState(libError, true);
+      els.libCount.textContent = '—';
+      return;
+    }
+    if (!libLoaded) {
+      setLibState(libBusy ? '正在读取投影库…' : '正在准备投影库…');
+      els.libCount.textContent = '—';
+      return;
+    }
+    if (!libItems.length) {
+      setLibState('投影库还是空的，点右上角「分享投影」传第一个吧。');
+      els.libCount.textContent = '0 个投影';
+      return;
+    }
+    setLibState('');
+    els.libList.hidden = false;
+    const fragment = document.createDocumentFragment();
+
+    for (const item of libItems) {
+      const row = document.createElement('div');
+      row.className = 'proj-lib-row';
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'proj-lib-item' + (item.id === loadedRemoteId ? ' is-current' : '');
+      card.addEventListener('click', () => loadRemote(item));
+
+      const glyph = document.createElement('span');
+      glyph.className = 'proj-lib-glyph';
+      glyph.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20.2 7v10L12 21.2 3.8 17V7L12 2.8Z"/><path d="M3.8 7 12 11.2 20.2 7M12 11.2v10"/></svg>';
+
+      const main = document.createElement('span');
+      main.className = 'proj-lib-main';
+
+      const title = document.createElement('b');
+      title.textContent = item.title || item.file_name || '未命名投影';
+      const who = document.createElement('span');
+      who.textContent = [item.author_name || '岛民', fmtDate(item.created_at)].filter(Boolean).join(' · ');
+      const meta = document.createElement('span');
+      meta.className = 'proj-lib-meta';
+      const size = [item.dim_x, item.dim_y, item.dim_z].every((v) => v > 0)
+        ? item.dim_x + '×' + item.dim_y + '×' + item.dim_z : '';
+      meta.textContent = [size, item.blocks ? fmtInt(item.blocks) + ' 方块' : '', fmtSize(item.file_size)]
+        .filter(Boolean).join(' · ');
+      main.append(title, who, meta);
+      if (item.note) {
+        const note = document.createElement('span');
+        note.className = 'proj-lib-note';
+        note.textContent = item.note;
+        main.appendChild(note);
+      }
+      card.append(glyph, main);
+      row.appendChild(card);
+
+      const acts = document.createElement('div');
+      acts.className = 'proj-lib-acts';
+
+      const dl = document.createElement('button');
+      dl.type = 'button';
+      dl.className = 'proj-lib-act';
+      dl.title = '下载这个投影';
+      dl.setAttribute('aria-label', '下载 ' + (item.title || '投影'));
+      dl.textContent = '下载';
+      dl.addEventListener('click', () => downloadProjection(item));
+      acts.appendChild(dl);
+
+      if (currentUserId && item.user_id === currentUserId) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'proj-lib-act is-danger';
+        del.title = '删除这个投影';
+        del.setAttribute('aria-label', '删除 ' + (item.title || '投影'));
+        del.textContent = '删除';
+        del.addEventListener('click', () => deleteProjection(item));
+        acts.appendChild(del);
+      }
+      row.appendChild(acts);
+      fragment.appendChild(row);
+    }
+
+    els.libList.appendChild(fragment);
+    els.libCount.textContent = libItems.length + ' 个投影';
+  };
+
+  const loadLibrary = async (force) => {
+    if (libBusy) return;
+    if (libLoaded && !force) return;
+    if (!API_BASE || !ANON_KEY) {
+      libLoaded = false;
+      libError = '投影库还没连上后端，暂时不能读取。';
+      renderLibrary();
+      return;
+    }
+    libBusy = true;
+    libError = '';
+    setLibState('正在读取投影库…');
+    els.libCount.textContent = '—';
+    try {
+      const url = API_BASE + '/rest/v1/projections?select=' + encodeURIComponent(LIB_SELECT)
+        + '&status=eq.published&order=created_at.desc&limit=100';
+      const res = await fetch(url, { headers: libHeaders(), cache: 'no-store' });
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 400 || res.status === 401) {
+          throw Object.assign(new Error('投影库还没开通：管理员需要先在 Supabase 执行 dev/supabase/phase13-projections.sql。'), { code: 'missing' });
+        }
+        throw new Error('HTTP ' + res.status);
+      }
+      const rows = await res.json();
+      libItems = Array.isArray(rows) ? rows : [];
+      libLoaded = true;
+    } catch (err) {
+      libLoaded = false;
+      libError = err && err.code === 'missing'
+        ? err.message
+        : '投影库暂时读取不到，稍后点「刷新」再试一次。';
+    } finally {
+      libBusy = false;
+      renderLibrary();
+    }
+  };
+
+  const fetchRemote = async (item, token) => {
+    const res = await fetch(libFileUrl(item.file_path), { cache: 'force-cache' });
+    if (!res.ok) throw Object.assign(new Error('这个投影的文件找不到了，可能已经被作者删除。'), { code: 'remote' });
+    const total = Number(res.headers.get('content-length') || 0);
+    if (res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      for (;;) {
+        const step = await reader.read();
+        if (step.done) break;
+        if (token !== jobToken) {
+          try { await reader.cancel(); } catch (e) { /* 忽略 */ }
+          throw Object.assign(new Error('已取消'), { code: 'cancelled' });
+        }
+        chunks.push(step.value);
+        loaded += step.value.length;
+        if (total) setProgress(4 + (loaded / total) * 10, '正在下载投影');
+      }
+      return new Blob(chunks, { type: 'application/octet-stream' });
+    }
+    return res.blob();
+  };
+
+  const loadRemote = async (item) => {
+    closeDrawer();
+    abortJob();
+    const token = jobToken;
+    resetViewer();
+    els.name.textContent = item.title || item.file_name || '投影库';
+    els.sub.textContent = '正在从投影库下载…';
+    setLoading(true, '正在下载投影', 4);
+    try {
+      const blob = await fetchRemote(item, token);
+      if (token !== jobToken) return;
+      if (blob.size > 64 * 1024 * 1024) {
+        throw Object.assign(new Error('文件超过 64 MB，浏览器里可能放不下。'), { code: 'too-large' });
+      }
+      const name = /\.litematic$/i.test(item.file_name || '')
+        ? item.file_name
+        : (item.title || 'projection') + '.litematic';
+      els.sub.textContent = '正在解析投影…';
+      await handleFile(new File([blob], name, { type: 'application/octet-stream' }), { remote: item });
+    } catch (err) {
+      if (token !== jobToken || (err && err.code === 'cancelled')) return;
+      els.sub.textContent = '这个投影没有加载成功。';
+      showError(errorText(err));
+    }
+  };
+
+  const parseIsolated = (buffer, metaInfo) => new Promise((resolve, reject) => {
+    const mainThread = () => {
+      const core = window.LZProjectionCore;
+      if (!core) {
+        reject(Object.assign(new Error('解析组件没加载出来，刷新页面再试。'), { code: 'core' }));
+        return;
+      }
+      core.parse(buffer, { maxFaces: maxFaces(), meta: metaInfo }).then(resolve, reject);
+    };
+
+    if (typeof Worker === 'undefined') {
+      mainThread();
+      return;
+    }
+    let worker;
+    try {
+      worker = new Worker(meta('projection-worker') || '/assets/projection-worker.js');
+    } catch (err) {
+      mainThread();
+      return;
+    }
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      try { worker.terminate(); } catch (e) { /* 忽略 */ }
+      worker = null;
+      fn(value);
+    };
+    worker.onmessage = (event) => {
+      const data = event.data || {};
+      if (data.type === 'done') {
+        finish(resolve, data.result);
+      } else if (data.type === 'error') {
+        finish(reject, Object.assign(new Error(data.message || '解析失败'), { code: data.code || 'parse' }));
+      }
+    };
+    worker.onerror = (event) => {
+      finish(reject, Object.assign(new Error(event.message || '解析线程出错了'), { code: 'worker' }));
+    };
+    worker.postMessage({ type: 'parse', buffer, maxFaces: maxFaces(), meta: metaInfo });
+  });
+
+  const shareStatus = (text, isError) => {
+    els.uploadStatus.hidden = !text;
+    els.uploadStatus.textContent = text || '';
+    els.uploadStatus.classList.toggle('is-error', !!isError);
+  };
+
+  const resetShare = () => {
+    shareFile = null;
+    shareResult = null;
+    shareBusy = false;
+    els.shareFile.value = '';
+    els.shareTitle.value = '';
+    els.shareNote.value = '';
+    els.shareFileInfo.hidden = true;
+    els.shareFileInfo.textContent = '';
+    els.shareSubmit.disabled = true;
+    els.shareSubmit.textContent = '上传';
+    shareStatus('');
+  };
+
+  const closeDrawer = () => {
+    if (els.drawer.hidden) return;
+    els.drawer.hidden = true;
+    syncLock();
+  };
+
+  const closeShare = () => {
+    if (els.uploadModal.hidden) return;
+    els.uploadModal.hidden = true;
+    syncLock();
+  };
+
+  const syncLock = () => {
+    document.body.classList.toggle('proj-lock', !els.drawer.hidden || !els.uploadModal.hidden);
+  };
+
+  const syncLibraryUser = async () => {
+    const api = await authReady();
+    const uid = sessionUserId(api);
+    if (uid !== currentUserId) {
+      currentUserId = uid;
+      if (libLoaded || libError) renderLibrary();
+    }
+  };
+
+  const openDrawer = async () => {
+    els.drawer.hidden = false;
+    syncLock();
+    els.drawerClose.focus();
+    await syncLibraryUser();
+    if (!libLoaded) await loadLibrary(false);
+    else renderLibrary();
+  };
+
+  const prepareShareFile = async (file) => {
+    if (!file) return;
+    if (!/\.litematic$/i.test(file.name || '')) {
+      shareStatus('只支持 Litematica 的 .litematic 文件。', true);
+      return;
+    }
+    if (file.size > LIB_MAX_FILE) {
+      shareStatus('文件超过 32 MB，建议先在游戏里拆成几个小投影再分享。', true);
+      return;
+    }
+    shareFile = file;
+    shareResult = null;
+    els.shareSubmit.disabled = true;
+    els.shareFileInfo.hidden = true;
+    shareStatus('正在解析文件…');
+    try {
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      if (head[0] !== 0x1f || head[1] !== 0x8b) {
+        throw Object.assign(new Error('这个文件不是有效的 .litematic（缺少压缩头）。'), { code: 'bad-format' });
+      }
+      const assets = await loadAssets();
+      const result = await parseIsolated(await file.arrayBuffer(), assets.meta);
+      shareResult = result;
+      if (!els.shareTitle.value.trim()) {
+        const auto = result.meta.name || file.name.replace(/\.litematic$/i, '');
+        els.shareTitle.value = auto.slice(0, 60);
+      }
+      els.shareFileInfo.textContent = [file.name, dims(result.size), fmtInt(result.blocks) + ' 方块', fmtSize(file.size)]
+        .filter(Boolean).join(' · ');
+      els.shareFileInfo.hidden = false;
+      els.shareSubmit.disabled = false;
+      shareStatus('');
+    } catch (err) {
+      shareFile = null;
+      shareStatus(errorText(err), true);
+    }
+  };
+
+  const shareErrorText = (err) => {
+    const m = String((err && err.message) || err || '');
+    if (/Bucket not found/i.test(m)) {
+      return '投影库存储还没建好：管理员需要在 Supabase 执行 dev/supabase/phase13-projections.sql。';
+    }
+    if (/projection-limit/i.test(m)) return '每人最多上传 ' + LIB_MAX_ITEMS + ' 个投影，先删掉一些再传。';
+    if (/projection-title-empty/i.test(m)) return '请填写投影名称。';
+    if (/row-level security|permission denied|Unauthorized|JWT/i.test(m)) return '没有上传权限，重新登录再试。';
+    if (/maximum allowed size|too large|Payload too large|exceeded/i.test(m)) return '文件超过 32 MB 的上传上限。';
+    if (/schema cache|does not exist|42P01/i.test(m)) {
+      return '投影库数据表还没建好：管理员需要在 Supabase 执行 dev/supabase/phase13-projections.sql。';
+    }
+    if (/Failed to fetch|network/i.test(m)) return '网络没连上，检查一下网络再试。';
+    return '上传失败：' + (m || '未知错误');
+  };
+
+  const openShare = async () => {
+    if (shareBusy) return;
+    resetShare();
+    els.uploadModal.hidden = false;
+    syncLock();
+    els.uploadGuest.hidden = true;
+    els.uploadForm.hidden = true;
+    els.uploadGuest.querySelector('p').textContent = '上传需要先登录白鹭洲账号。';
+
+    const api = await authReady();
+    if (!api || !api.configured || api.unavailable) {
+      els.uploadGuest.hidden = false;
+      els.uploadGuest.querySelector('p').textContent = '登录服务暂时不可用，稍后刷新再试。';
+      return;
+    }
+    if (sessionUserId(api)) {
+      els.uploadForm.hidden = false;
+      els.sharePick.focus();
+    } else {
+      els.uploadGuest.hidden = false;
+    }
+  };
+
+  const submitShare = async (event) => {
+    event.preventDefault();
+    if (shareBusy) return;
+    if (!shareFile || !shareResult) {
+      shareStatus('先选择一个能读出来的 .litematic 文件。', true);
+      return;
+    }
+    const api = window.BZAuth;
+    if (!api || !api.configured || api.unavailable) {
+      shareStatus('登录服务暂时不可用，稍后刷新再试。', true);
+      return;
+    }
+
+    let client;
+    try {
+      client = await api.ensure();
+    } catch (err) {
+      shareStatus('登录服务没加载出来，刷新页面再试。', true);
+      return;
+    }
+    const uid = sessionUserId(api);
+    if (!uid) {
+      els.uploadForm.hidden = true;
+      els.uploadGuest.hidden = false;
+      return;
+    }
+
+    const title = (els.shareTitle.value || '').trim()
+      || String(shareResult.meta.name || '').trim()
+      || shareFile.name.replace(/\.litematic$/i, '');
+    const note = (els.shareNote.value || '').trim();
+    const path = uid + '/' + monthKey() + '/' + Date.now().toString(36)
+      + '-' + Math.random().toString(36).slice(2, 8) + '.litematic';
+
+    shareBusy = true;
+    els.shareSubmit.disabled = true;
+    els.shareSubmit.textContent = '正在上传…';
+    shareStatus('正在上传到投影库…');
+    let uploaded = false;
+
+    try {
+      const { count, error: countErr } = await client
+        .from('projections').select('id', { count: 'exact', head: true }).eq('user_id', uid);
+      if (!countErr && count != null && count >= LIB_MAX_ITEMS) {
+        throw new Error('projection-limit');
+      }
+
+      const { error: upErr } = await client.storage.from(LIB_BUCKET).upload(path, shareFile, {
+        cacheControl: '31536000',
+        contentType: 'application/octet-stream',
+        upsert: false,
+      });
+      if (upErr) throw upErr;
+      uploaded = true;
+
+      const row = {
+        user_id: uid,
+        title: title.slice(0, 60),
+        note: note ? note.slice(0, 200) : null,
+        file_path: path,
+        file_name: String(shareFile.name || 'projection.litematic').slice(0, 120),
+        file_size: shareFile.size,
+        dim_x: shareResult.size[0],
+        dim_y: shareResult.size[1],
+        dim_z: shareResult.size[2],
+        blocks: shareResult.blocks,
+      };
+      const { data, error: insErr } = await client
+        .from('projections').insert(row).select(LIB_SELECT).single();
+      if (insErr) throw insErr;
+
+      closeShare();
+      libLoaded = false;
+      await loadLibrary(true);
+      loadRemote(data);
+    } catch (err) {
+      if (uploaded) {
+        try { await client.storage.from(LIB_BUCKET).remove([path]); } catch (e) { /* 忽略 */ }
+      }
+      shareStatus(shareErrorText(err), true);
+      els.shareSubmit.disabled = false;
+      els.shareSubmit.textContent = '上传';
+    } finally {
+      shareBusy = false;
+    }
+  };
+
+  const downloadProjection = async (item) => {
+    if (!item) return;
+    const name = /\.litematic$/i.test(item.file_name || '')
+      ? item.file_name
+      : (item.title || 'projection') + '.litematic';
+    try {
+      const res = await fetch(libFileUrl(item.file_path), { cache: 'force-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+    } catch (err) {
+      window.alert('下载失败：文件可能已被删除，或网络没连上。');
+    }
+  };
+
+  const deleteProjection = async (item) => {
+    if (!item) return;
+    const label = item.title || item.file_name || '这个投影';
+    if (!window.confirm('删除「' + label + '」？线上文件也会一起删掉。')) return;
+    const api = window.BZAuth;
+    if (!api || !api.configured || api.unavailable) return;
+    let client;
+    try {
+      client = await api.ensure();
+    } catch (err) {
+      return;
+    }
+    if (sessionUserId(api) !== item.user_id) return;
+    try {
+      const { error } = await client.from('projections').delete().eq('id', item.id);
+      if (error) throw error;
+      try { await client.storage.from(LIB_BUCKET).remove([item.file_path]); } catch (e) { /* 忽略 */ }
+      if (loadedRemoteId === item.id) loadedRemoteId = null;
+      libLoaded = false;
+      await loadLibrary(true);
+    } catch (err) {
+      window.alert('删除失败：' + shareErrorText(err));
+    }
+  };
+
   /* ---------- 文件入口 ---------- */
   const errorText = (err) => {
     if (!err) return '出了点问题，换一个文件再试试。';
@@ -738,6 +1311,7 @@
     els.hud.hidden = true;
     els.tools.hidden = true;
     els.hint.hidden = true;
+    els.download.hidden = true;
     els.facts.hidden = true;
     els.materialsWrap.hidden = true;
     els.materials.textContent = '';
@@ -745,11 +1319,14 @@
     els.layers.hidden = true;
     els.layerSliders.hidden = true;
     layerMode = 'all';
+    loadedRemote = null;
+    loadedRemoteId = null;
     applyLayerClip();
   };
 
-  const handleFile = async (file) => {
+  const handleFile = async (file, opts) => {
     if (!file) return;
+    const remote = (opts && opts.remote) || null;
     if (!/\.litematic$/i.test(file.name || '')) {
       showError('只支持 Litematica 的 .litematic 文件。');
       return;
@@ -762,8 +1339,8 @@
     abortJob();
     const token = jobToken;
     resetViewer();
-    els.name.textContent = file.name;
-    els.sub.textContent = '正在读取并解析…';
+    els.name.textContent = (remote && remote.title) || file.name;
+    els.sub.textContent = remote ? '正在解析投影…' : '正在读取并解析…';
     setLoading(true, '正在读取文件', 4);
 
     try {
@@ -793,7 +1370,7 @@
         throw Object.assign(new Error('当前浏览器没有可用的 WebGL，3D 预览开不起来。'), { code: 'three' });
       }
       if (!renderer) throw Object.assign(new Error('当前浏览器没有可用的 WebGL，3D 预览开不起来。'), { code: 'three' });
-      showModel(result, file, assets);
+      showModel(result, file, assets, remote);
     } catch (err) {
       if (token !== jobToken || (err && err.code === 'cancelled')) return;
       els.name.textContent = file.name;
@@ -834,6 +1411,7 @@
     if (!event.dataTransfer) return;
     event.preventDefault();
     els.drop.classList.remove('is-over');
+    if (!els.drawer.hidden || !els.uploadModal.hidden) return;
     const file = event.dataTransfer.files && event.dataTransfer.files[0];
     handleFile(file);
   });
@@ -847,6 +1425,7 @@
 
   els.retry.addEventListener('click', pickFile);
   els.change.addEventListener('click', pickFile);
+  els.download.addEventListener('click', () => downloadProjection(loadedRemote));
   els.reset.addEventListener('click', () => {
     if (!hasModel) return;
     fitCamera(modelSize);
@@ -887,5 +1466,38 @@
     }
     updateLayerUI();
     applyLayerClip();
+  });
+
+  /* ---------- 投影库交互 ---------- */
+  els.libBtn.addEventListener('click', openDrawer);
+  els.shareBtn.addEventListener('click', openShare);
+  els.drawerClose.addEventListener('click', closeDrawer);
+  els.uploadClose.addEventListener('click', closeShare);
+  els.shareCancel.addEventListener('click', closeShare);
+
+  els.libRefresh.addEventListener('click', () => {
+    libLoaded = false;
+    loadLibrary(true);
+  });
+
+  document.querySelectorAll('[data-proj-close]').forEach((node) => {
+    node.addEventListener('click', () => {
+      if (node.dataset.projClose === 'drawer') closeDrawer();
+      else closeShare();
+    });
+  });
+
+  els.sharePick.addEventListener('click', () => els.shareFile.click());
+  els.shareFile.addEventListener('change', () => {
+    const file = els.shareFile.files && els.shareFile.files[0];
+    els.shareFile.value = '';
+    prepareShareFile(file);
+  });
+  els.uploadForm.addEventListener('submit', submitShare);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!els.uploadModal.hidden) closeShare();
+    else if (!els.drawer.hidden) closeDrawer();
   });
 })();

@@ -18,6 +18,7 @@
     "fix-04-members-sections.sql",
     "phase11-join-hardening.sql",
     "phase12-retention.sql",
+    "phase13-projections.sql",
     "seed-members.sql",
     "seed.sql",
     "copy.sql"

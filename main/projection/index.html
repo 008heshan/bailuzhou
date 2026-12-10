@@ -4,21 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>机器投影 · 白鹭洲</title>
-<meta name="description" content="把 Litematica 的 .litematic 投影文件拖进浏览器，直接查看 3D 预览。文件只在本机解析，不会上传。">
+<meta name="description" content="把 Litematica 的 .litematic 投影文件拖进浏览器，直接查看 3D 预览；登录后还能把投影分享到公共投影库，供大家参考。">
 <meta name="theme-color" content="#f6f7f9">
-<meta name="projection-three" content="/assets/three.module.min.js?v=24da7014">
-<meta name="projection-worker" content="/assets/projection-worker.js?v=24da7014">
-<meta name="projection-meta" content="/assets/mc/meta.json?v=24da7014">
-<meta name="projection-atlas" content="/assets/mc/atlas.png?v=24da7014">
+<script src="/assets/backend-config.js?v=237e251b" defer></script>
+<meta name="projection-three" content="/assets/three.module.min.js?v=237e251b">
+<meta name="projection-worker" content="/assets/projection-worker.js?v=237e251b">
+<meta name="projection-meta" content="/assets/mc/meta.json?v=237e251b">
+<meta name="projection-atlas" content="/assets/mc/atlas.png?v=237e251b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=24da7014">
+<link rel="stylesheet" href="/assets/style.css?v=237e251b">
 <script>document.documentElement.className += ' js';</script>
 
   <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
   <meta property="og:site_name" content="白鹭洲">
   <meta property="og:type" content="website">
   <meta property="og:title" content="机器投影 · 白鹭洲">
-  <meta property="og:description" content="把 .litematic 投影拖进浏览器，直接查看 3D 预览。文件只在本机解析，不会上传。">
+  <meta property="og:description" content="把 .litematic 投影拖进浏览器，直接查看 3D 预览；登录后还能把投影分享到公共投影库，供大家参考。">
   <meta property="og:url" content="https://bailuzhou.top/main/projection/">
   <meta property="og:image" content="https://bailuzhou.top/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -41,7 +42,11 @@
     <i class="proj-top-line" aria-hidden="true"></i>
     <a class="proj-top-current" href="/main/projection/" aria-current="page">机器投影</a>
   </div>
-  <span class="proj-top-note">原版材质 · 本地解析</span>
+  <div class="proj-top-right">
+    <span class="proj-top-note">原版材质 · 本地解析</span>
+    <button class="proj-top-btn" type="button" id="projLibBtn">投影库</button>
+    <button class="proj-top-btn is-primary" type="button" id="projShareBtn">分享投影</button>
+  </div>
 </header>
 
 <main class="proj-main">
@@ -88,6 +93,7 @@
         <div class="proj-tools" id="projTools" hidden>
           <button class="proj-tool" type="button" id="projReset">重置视角</button>
           <button class="proj-tool" type="button" id="projChange">换个文件</button>
+          <button class="proj-tool" type="button" id="projDownload" hidden>下载</button>
         </div>
 
         <p class="proj-hint" id="projHint" hidden>拖动旋转 · 滚轮缩放 · 右键平移</p>
@@ -97,7 +103,7 @@
         <div class="proj-side-head">
           <span class="proj-side-kicker">文件</span>
           <h2 id="projName">还没有选择文件</h2>
-          <p id="projSub">支持 Litematica 导出的 .litematic。文件只在本机解析，不会上传。</p>
+          <p id="projSub">支持 Litematica 导出的 .litematic。拖进来的文件只在本机解析；点「分享投影」上传后才会公开。</p>
         </div>
 
         <div class="proj-facts" id="projFacts" hidden>
@@ -145,14 +151,81 @@
         <div class="proj-side-note">
           <p>方块模型和材质来自 Minecraft 原版资源包，版权归 Mojang 所有。</p>
           <p>告示牌、旗帜、头颅等由方块实体渲染的方块仍按整方块近似显示。</p>
+          <p>投影库里的投影由岛民上传分享，管理员可删除不合适的内容。</p>
           <p>手机上单指旋转，双指缩放和平移。</p>
         </div>
       </aside>
   </div>
 </main>
 
-<script src="/assets/app.js?v=24da7014" defer></script>
-<script src="/assets/projection-core.js?v=24da7014" defer></script>
-<script src="/assets/projection.js?v=24da7014" defer></script>
+<!-- 投影库抽屉 -->
+<div class="proj-drawer" id="projDrawer" hidden>
+  <div class="proj-drawer-backdrop" data-proj-close="drawer"></div>
+  <aside class="proj-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="projDrawerTitle">
+    <header class="proj-drawer-head">
+      <div>
+        <span class="proj-side-kicker">投影库</span>
+        <h2 id="projDrawerTitle">大家分享的投影</h2>
+        <p>点开任意一个，直接在浏览器里加载 3D 预览。</p>
+      </div>
+      <button class="proj-icon-btn" type="button" id="projDrawerClose" aria-label="关闭投影库">✕</button>
+    </header>
+    <div class="proj-lib">
+      <p class="proj-lib-state" id="projLibState">正在读取投影库…</p>
+      <div class="proj-lib-list" id="projLibList" hidden></div>
+    </div>
+    <footer class="proj-drawer-foot">
+      <span id="projLibCount">—</span>
+      <button class="proj-tool" type="button" id="projLibRefresh">刷新</button>
+    </footer>
+  </aside>
+</div>
+
+<!-- 分享投影 -->
+<div class="proj-modal" id="projUploadModal" hidden>
+  <div class="proj-modal-backdrop" data-proj-close="upload"></div>
+  <div class="proj-modal-card" role="dialog" aria-modal="true" aria-labelledby="projUploadTitle">
+    <header class="proj-modal-head">
+      <div>
+        <span class="proj-side-kicker">分享投影</span>
+        <h2 id="projUploadTitle">上传到投影库</h2>
+        <p>上传后所有访客都能看到并预览，请确认投影里没有不想公开的内容。</p>
+      </div>
+      <button class="proj-icon-btn" type="button" id="projUploadClose" aria-label="关闭上传">✕</button>
+    </header>
+
+    <div class="proj-upload-guest" id="projUploadGuest" hidden>
+      <p>上传需要先登录白鹭洲账号。</p>
+      <a class="proj-tool is-primary" href="/main/account/">去登录</a>
+    </div>
+
+    <form class="proj-upload-form" id="projUploadForm" hidden>
+      <input type="file" id="projShareFile" accept=".litematic" hidden>
+      <div class="proj-field">
+        <span class="proj-field-label">文件</span>
+        <button class="proj-file-pick" type="button" id="projSharePick">选择 .litematic 文件</button>
+      </div>
+      <div class="proj-field">
+        <label class="proj-field-label" for="projShareTitle">名称</label>
+        <input type="text" id="projShareTitle" maxlength="60" placeholder="投影名称" autocomplete="off">
+      </div>
+      <div class="proj-field">
+        <label class="proj-field-label" for="projShareNote">备注 <em>可选，最多 200 字</em></label>
+        <textarea id="projShareNote" maxlength="200" rows="3" placeholder="用途、版本或需要注意的地方"></textarea>
+      </div>
+      <p class="proj-upload-file" id="projShareFileInfo" hidden></p>
+      <p class="proj-upload-status" id="projUploadStatus" hidden aria-live="polite"></p>
+      <div class="proj-modal-actions">
+        <button class="proj-tool" type="button" id="projShareCancel">取消</button>
+        <button class="proj-tool is-primary" type="submit" id="projShareSubmit" disabled>上传</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/assets/app.js?v=237e251b" defer></script>
+<script src="/assets/auth.js?v=237e251b" defer></script>
+<script src="/assets/projection-core.js?v=237e251b" defer></script>
+<script src="/assets/projection.js?v=237e251b" defer></script>
 </body>
 </html>
