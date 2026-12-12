@@ -3984,3 +3984,255 @@ body:is(.is-eclipse, .theme-eclipse) .m-vignette {
   }
 }
 
+
+/* ============================================================
+   一起听 / 常驻播放
+   ============================================================ */
+
+/* ---------- 房间弹层 ---------- */
+.mr-modal[hidden] { display: none; }
+.mr-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.mr-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 5, 9, 0.72);
+  backdrop-filter: blur(6px);
+}
+.mr-card {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, #10161f, #0a0e14);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+.mr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mr-kicker {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--faint);
+  margin-bottom: 6px;
+}
+.mr-head h2 { font-size: 20px; letter-spacing: 0.04em; color: var(--ink); }
+.mr-x {
+  font-size: 20px;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mr-lede { font-size: 12.5px; color: var(--muted); line-height: 1.75; margin: 12px 0 16px; }
+.mr-create { display: flex; gap: 8px; }
+.mr-create input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.mr-create input:focus { outline: none; border-color: var(--amber); }
+.mr-create button {
+  flex: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--amber);
+  color: #17110a;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mr-create button:disabled { opacity: 0.6; cursor: default; }
+.mr-msg { font-size: 12px; color: #e0907e; margin-top: 10px; }
+.mr-msg.is-ok { color: var(--cyan); }
+.mr-list { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.mr-empty { font-size: 12.5px; color: var(--faint); line-height: 1.8; padding: 10px 0; }
+.mr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.mr-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mr-row-main b {
+  font-size: 13.5px;
+  color: var(--ink);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mr-row-main span { font-size: 11.5px; color: var(--faint); }
+.mr-join {
+  flex: none;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mr-join:hover { border-color: var(--amber); color: var(--amber); }
+.mr-join.is-on { background: var(--amber); border-color: var(--amber); color: #17110a; }
+
+/* ---------- 房间状态条 ---------- */
+.mr-bar[hidden] { display: none; }
+.mr-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(680px, calc(100vw - 24px));
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 178, 107, 0.32);
+  background: rgba(12, 17, 24, 0.92);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+}
+.mr-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6fbf8f;
+  box-shadow: 0 0 0 0 rgba(111, 191, 143, 0.5);
+  animation: mr-pulse 2.4s infinite;
+  flex: none;
+}
+@keyframes mr-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(111, 191, 143, 0.45); }
+  70% { box-shadow: 0 0 0 8px rgba(111, 191, 143, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(111, 191, 143, 0); }
+}
+.mr-bar-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mr-bar-main b { font-size: 12.5px; color: var(--ink); font-weight: 500; }
+.mr-bar-main span { font-size: 10.5px; color: var(--faint); }
+.mr-bar-track {
+  font-size: 11.5px;
+  color: var(--muted);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mr-bar-btn {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mr-bar-btn:hover { border-color: var(--amber); color: var(--amber); }
+.mr-bar-btn.is-quiet { color: var(--faint); }
+
+@media (max-width: 640px) {
+  .mr-bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+  .mr-bar-track { max-width: 100%; order: 5; }
+}
+
+/* ---------- 常驻播放外壳 ---------- */
+.bz-shell[hidden] { display: none; }
+.bz-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #070a10;
+}
+html.is-shell, html.is-shell body { overflow: hidden; }
+.bz-shell-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(216, 178, 107, 0.22);
+  background: rgba(9, 13, 19, 0.96);
+  backdrop-filter: blur(10px);
+}
+.bz-shell-back {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bz-shell-back:hover { border-color: var(--amber); color: var(--amber); }
+.bz-shell-now { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bz-shell-now b {
+  font-size: 12.5px;
+  color: var(--ink);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bz-shell-now span {
+  font-size: 10.5px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bz-shell-play {
+  flex: none;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.bz-shell-play:hover { border-color: var(--amber); color: var(--amber); }
+.bz-shell-frame {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 44px);
+  border: 0;
+  background: #f6f7f9;
+}

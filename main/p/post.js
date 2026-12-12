@@ -11,6 +11,24 @@
   const $ = (s) => document.querySelector(s);
 
   const LABEL_CAT = { daily: '日常', build: '建筑', land: '景观', explore: '探索', create: '创作' };
+  const LINK_KIND = { work: '作品', projection: '投影', post: '帖子', article: '文章' };
+
+  /* 互链卡：帖子挂着的那个对象，在正文末尾给一个入口 */
+  const linkCard = (p) => {
+    const id = encodeURIComponent(String(p.link_ref || ''));
+    if (!p.link_kind || !id) return '';
+    const KIND = LINK_KIND[p.link_kind];
+    if (!KIND) return '';
+    const href = p.link_kind === 'work' ? '/main/work/?id=' + id
+      : p.link_kind === 'projection' ? '/main/projection/?id=' + id
+        : p.link_kind === 'post' ? '/main/p/?id=' + id
+          : '/main/a/?slug=' + id;
+    return `<a class="topic-link is-large" href="${href}" data-kind="${esc(p.link_kind)}">
+      <span class="tl-kind">${KIND}</span>
+      <span class="tl-title">${esc(p.link_title || p.link_ref)}</span>
+      <span class="tl-go" aria-hidden="true">↗</span>
+    </a>`;
+  };
 
   const ago = (iso) => {
     if (!iso) return '';
@@ -95,6 +113,7 @@
       ps.forEach((p) => { PROFILES[p.id] = p; });
     } catch (e) { /* 视图没建就用帖子里的名字 */ }
 
+    const anon = !!post.is_anonymous;
     const who = avatarOf(post.author_id, post.author_name);
     const cat = LABEL_CAT[post.category] || '日常';
 
@@ -106,12 +125,16 @@
       setMeta('meta[name="description"]', brief);
     }
     setMeta('meta[property="og:url"]', location.href);
-    $('#kicker').textContent = 'COMMUNITY · ' + cat + (post.pinned ? ' · 置顶' : '');
+    $('#kicker').textContent = anon
+      ? 'COMMUNITY · 树洞'
+      : 'COMMUNITY · ' + cat + (post.pinned ? ' · 置顶' : '');
     $('#title').textContent = post.title || '（无标题）';
-    const whoName = `${esc(who.name)}${post.author_group ? `<small>${esc(post.author_group)}</small>` : ''}`;
+    const whoName = anon
+      ? '树洞<small>匿名</small>'
+      : `${esc(who.name)}${post.author_group ? `<small>${esc(post.author_group)}</small>` : ''}`;
     $('#byline').innerHTML = `
-      <span class="avatar${who.has ? ' has-skin' : ''}">${who.html}</span>
-      ${who.id && PROFILES[who.id]
+      <span class="avatar${anon ? ' is-tree' : who.has ? ' has-skin' : ''}">${anon ? '洞' : who.html}</span>
+      ${!anon && who.id && PROFILES[who.id]
         ? `<a class="tb-who" href="/main/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
         : `<span class="tb-who">${whoName}</span>`}
       <span class="tb-time">${esc(ago(post.created_at))}</span>`;
@@ -121,6 +144,8 @@
       $('#body').insertAdjacentHTML('afterbegin',
         `<figure class="post-cover"><img src="${esc(post.cover_url)}" alt="" style="view-transition-name: post-cover-${esc(id)}"></figure>`);
     }
+    const lc = linkCard(post);
+    if (lc) $('#body').insertAdjacentHTML('beforeend', lc);
 
     $('#topicBar').hidden = false;
     $('#likeNum').textContent = post.likes || 0;

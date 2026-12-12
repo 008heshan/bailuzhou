@@ -62,9 +62,34 @@
         ${hero}
         ${w.description ? `<p class="wd-desc">${esc(w.description)}</p>` : ''}
         ${w.link ? `<div class="wd-actions"><a class="btn btn-primary" href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">打开相关链接 →</a></div>` : ''}
-        <p class="wd-note">更多过程图和细节还在整理。想聊这个工程，去社区发一条。</p>`;
+        <p class="wd-note">更多过程图和细节还在整理。想聊这个工程，去社区发一条。</p>
+        <div id="workRelated"></div>`;
 
       root.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in'));
+      loadRelated(w.id);
     })
     .catch(() => fail('工程读取失败'));
+
+  /* 互链的反向：社区里挂了这个工程的帖子，在这儿列出来。
+     phase18 没跑时查询会 400，静默跳过。 */
+  function loadRelated(workId) {
+    const box = document.getElementById('workRelated');
+    if (!box) return;
+    const q = '/rest/v1/posts?select=id,title,is_anonymous,author_name,created_at'
+      + '&status=eq.published&link_kind=eq.work&link_ref=eq.' + encodeURIComponent(workId)
+      + '&order=created_at.desc&limit=6';
+    fetch(base + q, { headers: { apikey: cfg.anonKey, Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!Array.isArray(rows) || !rows.length) return;
+        box.innerHTML = `<section class="wd-related">
+          <h2>社区里的相关讨论 <span>${rows.length}</span></h2>
+          ${rows.map((p) => `<a class="wd-rel" href="/main/p/?id=${encodeURIComponent(p.id)}">
+            <b>${esc(p.title || '（无标题）')}</b>
+            <span>${p.is_anonymous ? '树洞' : esc(p.author_name || '岛民')} · ${esc(String(p.created_at || '').slice(0, 10))}</span>
+          </a>`).join('')}
+        </section>`;
+      })
+      .catch(() => { /* 没这功能就当没有 */ });
+  }
 })();

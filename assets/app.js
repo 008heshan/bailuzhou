@@ -51,12 +51,15 @@
   })();
 
   /* ---------- 遮罩保险丝 ----------
-     CMS 数据层（site-data.js）就位后会给 <html> 加 cms-ready；
-     万一它没加载或卡住，2.5 秒后强制亮出页面，绝不让人干等。 */
+     正常情况由 site-copy / site-data 拿到真实内容后再揭开；
+     这里只在文案层或数据层根本没跑起来时兜底，绝不在等待期间先亮默认文案。 */
   window.setTimeout(() => {
+    const expectsData = !!document.querySelector('script[src*="site-data.js"]');
+    const dataRunning = window.__bzDataStarted;
+    if (window.BZCopy && (!expectsData || dataRunning)) return;
     document.documentElement.classList.add('cms-ready');
     document.dispatchEvent(new CustomEvent('bz:ready'));
-  }, 2500);
+  }, 4000);
 
   /* ---------- Minecraft 皮肤头像 ----------
      写了正版 ID 就拿皮肤正脸当头像；两个源轮着试，
@@ -476,6 +479,13 @@
           if (!entry.isIntersecting) return;
           entry.target.classList.add('is-in');
           io.unobserve(entry.target);
+          // 动画被系统或浏览器暂停时，别让内容一直停在透明状态
+          window.setTimeout(() => {
+            if (parseFloat(getComputedStyle(entry.target).opacity) < 0.05) {
+              entry.target.style.animation = 'none';
+              entry.target.style.opacity = '1';
+            }
+          }, 1800);
         });
       },
       { rootMargin: '0px 0px -10% 0px', threshold: 0.1 }
@@ -505,7 +515,10 @@
         panel.classList.add('is-in');
       });
     };
-    const fromHash = () => (location.hash === '#articles' ? 'articles' : 'dynamics');
+    const fromHash = () => {
+      const h = location.hash.replace('#', '');
+      return h === 'articles' || h === 'treehole' ? h : 'dynamics';
+    };
 
     viewTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -515,7 +528,7 @@
         history.replaceState(
           null,
           '',
-          name === 'articles' ? '#articles' : location.pathname + location.search
+          name === 'dynamics' ? location.pathname + location.search : '#' + name
         );
       });
     });
@@ -737,33 +750,24 @@
   });
 
   /* ---------- FAQ 手风琴 ---------- */
-  /* 文案可能由后台数据渲染（site-data.js），所以挂成函数，
-     初次和 bz:render 后都对没绑过的条目补绑。 */
-  const initFaq = () => {
-    document.querySelectorAll('.faq-item').forEach((item) => {
-      if (item.dataset.faqBound) return;
-      const btn = item.querySelector('.faq-q');
-      const panel = item.querySelector('.faq-a');
-      if (!btn || !panel) return;
-      item.dataset.faqBound = '1';
+  /* 文案可能整段由后台数据替换，用事件委托，换一批节点也照样能点开。 */
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest('.faq-q');
+    if (!btn) return;
+    const item = btn.closest('.faq-item');
+    if (!item) return;
+    const open = item.classList.contains('open');
 
-      btn.addEventListener('click', () => {
-        const open = item.classList.contains('open');
-
-        document.querySelectorAll('.faq-item.open').forEach((other) => {
-          if (other === item) return;
-          other.classList.remove('open');
-          const ob = other.querySelector('.faq-q');
-          if (ob) ob.setAttribute('aria-expanded', 'false');
-        });
-
-        item.classList.toggle('open', !open);
-        btn.setAttribute('aria-expanded', String(!open));
-      });
+    document.querySelectorAll('.faq-item.open').forEach((other) => {
+      if (other === item) return;
+      other.classList.remove('open');
+      const otherBtn = other.querySelector('.faq-q');
+      if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
     });
-  };
-  initFaq();
-  document.addEventListener('bz:render', initFaq);
+
+    item.classList.toggle('open', !open);
+    btn.setAttribute('aria-expanded', String(!open));
+  });
 
   /* ---------- 列表筛选（成果页 / 博客页通用） ---------- */
   const filters = document.querySelectorAll('.filter');
@@ -1102,4 +1106,18 @@
   // 放到空闲时再查，不抢首屏和数据的带宽
   if (window.requestIdleCallback) window.requestIdleCallback(initServerStatus, { timeout: 2500 });
   else window.setTimeout(initServerStatus, 1800);
+
+  /* ---------- 真实天气层 ----------
+     单独一个脚本，空闲时才加载；投影页会自动把雨雪画进 3D 舞台，
+     其他页面盖一层很淡的全屏天气。取不到天气就安静退出。 */
+  const bootWeather = () => {
+    if (document.querySelector('script[data-bz-weather]')) return;
+    const s = document.createElement('script');
+    s.src = '/assets/weather.js' + ASSET_V;
+    s.defer = true;
+    s.dataset.bzWeather = '1';
+    document.head.appendChild(s);
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(bootWeather, { timeout: 3000 });
+  else window.setTimeout(bootWeather, 1200);
 })();

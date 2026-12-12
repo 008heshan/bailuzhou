@@ -3944,4 +3944,59 @@ import {
   window.setTimeout(refreshPlatformSession, 1200);
   window.setTimeout(applyShareQuery, 1600);
   window.setTimeout(() => { loadQrLib().catch(() => {}); }, 1800);
+
+  /* ---------- 对外接口：多人房间 / 跨页播放 ----------
+     只开这几件：放某首、停、继续、跳、读状态。
+     播放器内部结构不动，外面也不要伸手进来。 */
+  const externalListeners = new Set();
+  const emitExternal = () => {
+    externalListeners.forEach((cb) => {
+      try { cb(); } catch (e) { /* 一个订阅出错不影响其它 */ }
+    });
+  };
+  ['play', 'pause', 'ended', 'seeked', 'loadedmetadata', 'playing'].forEach((ev) => {
+    audio.addEventListener(ev, emitExternal);
+  });
+
+  const playExternal = (track, opts) => {
+    const t = normalizeTrack(track);
+    if (!t) return false;
+    let idx = queue.findIndex((q) => trackKey(q) === trackKey(t));
+    if (idx < 0) {
+      queue.push(t);
+      idx = queue.length - 1;
+      renderQueue();
+    }
+    const same = current && trackKey(current) === trackKey(t);
+    if (!same) setTrack(idx, false);
+    const at = opts && Number.isFinite(opts.at) ? Math.max(0, opts.at) : 0;
+    if (at > 0.5) {
+      const apply = () => {
+        try { audio.currentTime = at; } catch (e) { /* 还没准备好就算了 */ }
+      };
+      if (audio.readyState >= 1) apply();
+      else audio.addEventListener('loadedmetadata', apply, { once: true });
+    }
+    if (!opts || opts.autoplay !== false) playAudio();
+    return true;
+  };
+
+  window.BZMusic = {
+    getState: () => ({
+      track: current,
+      playing: !!current && !audio.paused && !audio.ended,
+      position: Number(audio.currentTime) || 0,
+      duration: Number(audio.duration) || 0,
+      queue: queue.length,
+    }),
+    playTrack: playExternal,
+    play: () => playAudio(),
+    pause: () => { if (!audio.paused) audio.pause(); },
+    seek: (sec) => {
+      const v = Number(sec);
+      if (!Number.isFinite(v)) return;
+      try { audio.currentTime = Math.max(0, v); } catch (e) { /* 忽略 */ }
+    },
+    on: (cb) => { externalListeners.add(cb); return () => externalListeners.delete(cb); },
+  };
 })();

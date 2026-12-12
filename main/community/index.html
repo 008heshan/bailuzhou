@@ -7,12 +7,12 @@
 <meta name="description" content="白鹭洲社区：征集、委托、纪录、工单，以及长一点的复盘和方法。谁在做、做到哪一步，都在这里。">
 <meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23111418'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23ffffff' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/style.css?v=237e251b">
+<link rel="stylesheet" href="/assets/style.css?v=0d2aa6ec">
 <link rel="alternate" type="application/rss+xml" title="白鹭洲 · 文章与动态" href="/feed.xml">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://minotar.net">
 <link rel="dns-prefetch" href="https://mc-heads.net">
-<script src="/assets/backend-config.js?v=237e251b" defer></script>
+<script src="/assets/backend-config.js?v=0d2aa6ec" defer></script>
 <script>document.documentElement.className += ' js';</script>
 
   <!-- 分享卡片：微信 / QQ / 微博抓的就是这几行 -->
@@ -128,6 +128,7 @@
       <div class="feed-bar" data-reveal>
         <div class="tabs" role="tablist" aria-label="内容视图">
           <button class="tab is-active" type="button" role="tab" aria-selected="true" data-view="dynamics">动态</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-view="treehole">树洞</button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-view="articles">文章<i data-stat="articles"></i></button>
           <a class="tab" href="/main/events/">活动</a>
         </div>
@@ -176,6 +177,20 @@
         </div>
 
         <p class="feed-empty" hidden data-copy="community.feed_empty">这一类还没有帖子，先看看别的。</p>
+      </div>
+
+      <!-- 树洞视图：只留内容，不留名字 -->
+      <div class="view" data-view-panel="treehole" hidden>
+
+        <div class="tree-intro" data-reveal>
+          <div>
+            <b>树洞</b>
+            <p>不署名的那种。这里只有内容和时间，没有名字、没有头像，点进去也一样。</p>
+          </div>
+          <button class="publish is-ghost" type="button" data-publish="treehole">＋ 写一句</button>
+        </div>
+
+        <div class="feed-list" id="thList" data-allow-empty></div>
       </div>
 
       <!-- 文章视图 -->
@@ -260,12 +275,12 @@
   </div>
 </footer>
 
-<script src="/assets/app.js?v=237e251b" defer></script>
-<script src="/assets/md.js?v=237e251b" defer></script>
-<script src="/assets/auth.js?v=237e251b" defer></script>
-<script src="/assets/upload.js?v=237e251b" defer></script>
-<script src="/assets/site-copy.js?v=237e251b" defer></script>
-<script src="/assets/site-data.js?v=237e251b" defer></script>
+<script src="/assets/app.js?v=0d2aa6ec" defer></script>
+<script src="/assets/md.js?v=0d2aa6ec" defer></script>
+<script src="/assets/auth.js?v=0d2aa6ec" defer></script>
+<script src="/assets/upload.js?v=0d2aa6ec" defer></script>
+<script src="/assets/site-copy.js?v=0d2aa6ec" defer></script>
+<script src="/assets/site-data.js?v=0d2aa6ec" defer></script>
 
 <div class="publish-modal" id="publishModal" hidden>
   <div class="pm-backdrop" data-close></div>
@@ -279,6 +294,14 @@
         <span>标题</span>
         <input type="text" name="title" maxlength="60" required placeholder="一句话说清你在说什么">
       </label>
+      <div class="pm-field">
+        <span>发到哪</span>
+        <div class="pm-cats pm-mode">
+          <button type="button" class="chip is-on" data-mode="dynamic">社区动态</button>
+          <button type="button" class="chip" data-mode="treehole">树洞（匿名）</button>
+        </div>
+        <p class="pm-hint" id="pmModeHint">实名发在社区动态，过审后出现在列表里。</p>
+      </div>
       <div class="pm-field">
         <span>分类</span>
         <div class="pm-cats">
@@ -298,6 +321,21 @@
         </div>
         <div class="pm-thumbs" id="pmThumbs" hidden></div>
         <div class="pm-preview" id="pmPreview" data-empty="正文预览会出现在这里，图片也会显示出来"></div>
+      </div>
+      <div class="pm-field">
+        <span>什么时候发</span>
+        <div class="pm-cats pm-when">
+          <button type="button" class="chip is-on" data-when="now">立即投稿</button>
+          <button type="button" class="chip" data-when="draft">存草稿</button>
+          <button type="button" class="chip" data-when="schedule">定时发布</button>
+        </div>
+        <input type="datetime-local" name="publish_at" id="pmWhenAt" hidden>
+        <p class="pm-hint" id="pmWhenHint">立即投稿会进审核队列；草稿只有自己看得见。</p>
+      </div>
+      <div class="pm-field">
+        <span>关联一个作品 / 投影（可选）</span>
+        <input type="text" name="link_url" placeholder="粘贴站内链接，例如 /main/work/?id=…">
+        <p class="pm-hint" id="pmLinkHint">关联后，两边都能看到对方的入口。</p>
       </div>
       <div class="pm-field">
         <span>封面图（可选）</span>

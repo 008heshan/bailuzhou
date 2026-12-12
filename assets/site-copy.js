@@ -92,8 +92,18 @@
   const reveal = (root) => {
     const els = Array.from(root.querySelectorAll('[data-reveal]'));
     els.forEach((el, i) => el.style.setProperty('--d', i * 45 + 'ms'));
-    const show = () => requestAnimationFrame(() =>
-      els.forEach((el) => el.classList.add('is-in')));
+    const show = () => requestAnimationFrame(() => {
+      els.forEach((el) => el.classList.add('is-in'));
+      // 动画被系统或浏览器暂停时，别让内容一直停在透明状态
+      window.setTimeout(() => {
+        els.forEach((el) => {
+          if (parseFloat(getComputedStyle(el).opacity) < 0.05) {
+            el.style.animation = 'none';
+            el.style.opacity = '1';
+          }
+        });
+      }, 2600);
+    });
     // 遮罩没揭开前先别播进场动画，等 cms-ready 一起淡入
     if (document.documentElement.classList.contains('cms-ready')) show();
     else document.addEventListener('bz:ready', show, { once: true });

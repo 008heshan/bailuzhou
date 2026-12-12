@@ -301,7 +301,8 @@ def compile_model(name):
             for u, v in base_uvs(direction, u1, v1, u2, v2):
                 ru, rv = rotate_uv(u, v, face.get('rotation', 0))
                 pairs.extend([round(max(0.0, min(TILE, ru)), 4), round(max(0.0, min(TILE, rv)), 4)])
-            faces.append([tile] + pairs)
+            tint_flag = 1 if face.get('tintindex') is not None else 0
+            faces.append([tile] + pairs + [tint_flag])
         boxes.append(box)
         face_sets.append(faces)
 
@@ -323,7 +324,7 @@ def generic_model(tile):
         pairs = []
         for u, v in base_uvs(direction, 0, 0, TILE, TILE):
             pairs.extend([u, v])
-        faces.append([tile] + pairs)
+        faces.append([tile] + pairs + [0])
     index = len(compiled_models)
     compiled_models.append({'b': [[0, 0, 0, 16, 16, 16]], 'f': [faces]})
     generic_models[key] = index
@@ -797,14 +798,30 @@ def main():
         moving['variants'] = variants
         moving['icon'] = head.get('icon', moving.get('icon', -1))
 
+    item_map = {
+        key[len('__item_'):]: index
+        for key, index in texture_index.items() if key.startswith('__item_')
+    }
+    item_names = {}
+    for item_id in item_map:
+        name = LANG.get('item.minecraft.' + item_id)
+        if not (isinstance(name, str) and name.strip()):
+            name = LANG.get('block.minecraft.' + item_id)
+        if not (isinstance(name, str) and name.strip()):
+            info = blocks.get(item_id)
+            name = info.get('name') if info else ''
+        item_names[item_id] = name.strip() if isinstance(name, str) and name.strip() else item_id.replace('_', ' ')
+
     meta = {
         'version': VERSION,
         'tile': TILE,
         'cols': COLS,
         'rows': rows,
         'textureCount': len(textures),
+        'textureNames': textures,
         'models': compiled_models,
-        'items': {key[len('__item_'):]: index for key, index in texture_index.items() if key.startswith('__item_')},
+        'items': item_map,
+        'itemNames': item_names,
         'frames': {
             'item_frame': texture_index.get('item_frame', -1),
             'glow_item_frame': texture_index.get('glow_item_frame', -1),

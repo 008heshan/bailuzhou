@@ -237,6 +237,15 @@
   const BLOCK_ALIAS = {
     chain: 'iron_chain',
     grass: 'short_grass',
+    grass_path: 'dirt_path',
+    red_coral: 'fire_coral',
+    red_coral_block: 'fire_coral_block',
+    red_coral_fan: 'fire_coral_fan',
+    red_coral_wall_fan: 'fire_coral_wall_fan',
+    dead_red_coral: 'dead_fire_coral',
+    dead_red_coral_block: 'dead_fire_coral_block',
+    dead_red_coral_fan: 'dead_fire_coral_fan',
+    dead_red_coral_wall_fan: 'dead_fire_coral_wall_fan',
   };
 
   const hexToRgb = (hex) => {
@@ -472,8 +481,23 @@
   const TINT_LEAVES = {
     oak_leaves: '#77ab2f', spruce_leaves: '#619961', birch_leaves: '#80a755',
     jungle_leaves: '#59c93c', acacia_leaves: '#77ab2f', dark_oak_leaves: '#77ab2f',
-    mangrove_leaves: '#8db127',
+    mangrove_leaves: '#8db127', cherry_leaves: '#fcc9e8', pale_oak_leaves: '#b7c6a3',
   };
+
+  /* 模型里带 tintindex 的面用这里的颜色；缺省白色表示不改贴图原色 */
+  const TINT_PLANTS = {
+    grass_block: TINT_GRASS,
+    short_grass: TINT_GRASS, grass: TINT_GRASS, fern: TINT_GRASS,
+    tall_grass: TINT_GRASS, large_fern: TINT_GRASS, potted_fern: TINT_GRASS,
+    bush: TINT_GRASS, leaf_litter: '#6d4a2b',
+    vine: '#48b518', lily_pad: '#71c35c',
+    big_dripleaf: '#6b8e3e', small_dripleaf: '#6b8e3e',
+    water_cauldron: TINT_WATER,
+    ...TINT_LEAVES,
+  };
+
+  const tintColorFor = (id) => TINT_PLANTS[id]
+    || (/(_stem|attached_.*_stem)$/.test(id) ? '#c1d66a' : null);
 
   /* 原版一些贴图是灰度的，游戏里靠生物群系染色；这里用平原色近似 */
   const tintFacesFor = (id) => {
@@ -502,16 +526,19 @@
   /* ---------- 网格 ---------- */
   const FACES = [
     { idx: 0, shade: 1.0, corners: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
-    { idx: 1, shade: 0.52, corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
-    { idx: 2, shade: 0.78, corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
-    { idx: 3, shade: 0.68, corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
-    { idx: 4, shade: 0.86, corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
-    { idx: 5, shade: 0.72, corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+    { idx: 1, shade: 0.5, corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+    { idx: 2, shade: 0.6, corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+    { idx: 3, shade: 0.6, corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+    { idx: 4, shade: 0.8, corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+    { idx: 5, shade: 0.8, corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+  ];
+
+  const DIR_NORMAL = [
+    [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
   ];
 
   /* 每个面的 UV 角点顺序要和 FACES 的 corners 对得上，v=0 是贴图顶部 */
-  const FACE_UVS = [
-    [[0, 0], [0, 1], [1, 1], [1, 0]],
+  const FACE_UVS = [    [[0, 0], [0, 1], [1, 1], [1, 0]],
     [[0, 0], [1, 0], [1, 1], [0, 1]],
     [[0, 1], [0, 0], [1, 0], [1, 1]],
     [[0, 1], [0, 0], [1, 0], [1, 1]],
@@ -519,7 +546,7 @@
     [[0, 1], [0, 0], [1, 0], [1, 1]],
   ];
 
-  const writeFace = (writer, x, y, z, entry, face) => {
+  const writeFace = (writer, x, y, z, entry, face, ao) => {
     const corners = face.corners;
     const shade = face.shade;
     const fi = face.idx;
@@ -550,9 +577,10 @@
       const a = entry.alpha;
       for (let k = 0; k < 4; k += 1) {
         const cc = corners[k];
+        const m = ao ? ao[k] : 1;
         p[vp] = X + cc[0]; p[vp + 1] = Y + cc[1]; p[vp + 2] = Z + cc[2];
         vp += 3;
-        c[vc] = r; c[vc + 1] = g; c[vc + 2] = b; c[vc + 3] = a;
+        c[vc] = r * m; c[vc + 1] = g * m; c[vc + 2] = b * m; c[vc + 3] = a;
         vc += 4;
       }
       writer.c = vc / 4;
@@ -561,9 +589,10 @@
       let vc = writer.c * 3;
       for (let k = 0; k < 4; k += 1) {
         const cc = corners[k];
+        const m = ao ? ao[k] : 1;
         p[vp] = X + cc[0]; p[vp + 1] = Y + cc[1]; p[vp + 2] = Z + cc[2];
         vp += 3;
-        c[vc] = r; c[vc + 1] = g; c[vc + 2] = b;
+        c[vc] = r * m; c[vc + 1] = g * m; c[vc + 2] = b * m;
         vc += 3;
       }
       writer.c = vc / 3;
@@ -589,7 +618,7 @@
   };
 
   /* 模型面：角和 UV 都是模型烘焙好的，运行时只负责摆到方块坐标上 */
-  const writeQuad = (writer, face, entry, x, y, z) => {
+  const writeQuad = (writer, face, entry, x, y, z, ao) => {
     const corners = face.corners;
     const shade = face.shade;
     const tint = face.tint;
@@ -605,11 +634,12 @@
       const a = entry.alpha;
       for (let k = 0; k < 4; k += 1) {
         const cc = corners[k];
+        const m = ao ? ao[k] : 1;
         p[vp] = x + writer.ox + cc[0];
         p[vp + 1] = y + writer.oy + cc[1];
         p[vp + 2] = z + writer.oz + cc[2];
         vp += 3;
-        c[vc] = r; c[vc + 1] = g; c[vc + 2] = b; c[vc + 3] = a;
+        c[vc] = r * m; c[vc + 1] = g * m; c[vc + 2] = b * m; c[vc + 3] = a;
         vc += 4;
       }
     } else {
@@ -617,11 +647,12 @@
       let vc = base * 3;
       for (let k = 0; k < 4; k += 1) {
         const cc = corners[k];
+        const m = ao ? ao[k] : 1;
         p[vp] = x + writer.ox + cc[0];
         p[vp + 1] = y + writer.oy + cc[1];
         p[vp + 2] = z + writer.oz + cc[2];
         vp += 3;
-        c[vc] = r; c[vc + 1] = g; c[vc + 2] = b;
+        c[vc] = r * m; c[vc + 1] = g * m; c[vc + 2] = b * m;
         vc += 3;
       }
     }
@@ -681,7 +712,7 @@
       if (!textured || canvasSafe(tile)) return [0, 0, 1, 1];
       const col = tile % atlasCols;
       const row = Math.floor(tile / atlasCols);
-      const pad = 0.03;
+      const pad = 0.5;
       return [
         (col * tileSize + pad) / atlasW,
         (row * tileSize + pad) / atlasH,
@@ -693,7 +724,7 @@
     const canvasSafe = (tile) => !Number.isInteger(tile) || tile < 0 || tile >= capacity;
 
     const models = textured && Array.isArray(meta.models) ? meta.models : [];
-    const DIR_SHADE = [1.0, 0.52, 0.78, 0.68, 0.86, 0.72];
+    const DIR_SHADE = [1.0, 0.5, 0.6, 0.6, 0.8, 0.8];
     const DIR_VEC = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
     const rotCache = new Map();
 
@@ -943,7 +974,10 @@
       }
       const tints = tintFacesFor(resolvedId);
       entry.faceTint = tints ? tints.map((hex) => (hex ? hexToLinear(hex) : null)) : null;
-      entry.iconTint = tints && tints[0] ? tints[0] : null;
+      const tintHex = tintColorFor(resolvedId);
+      entry.tintHex = tintHex;
+      entry.tintLinear = tintHex ? hexToLinear(tintHex) : [1, 1, 1];
+      entry.iconTint = tintHex || (tints && tints[0] ? tints[0] : null);
       entry.iconTile = info && !canvasSafe(info.icon) ? info.icon : fallbackFor(entry.hex);
       entry.double = !!(info && info.double);
       entry.occludes = entry.kind === 1 && !(info && info.noOcclude);
@@ -991,6 +1025,7 @@
         ];
         const line = [LINEAR[col[0]], LINEAR[col[1]], LINEAR[col[2]]];
         entry.faceTint = [line, line, line, line, line, line];
+        entry.tintLinear = line;
         entry.iconTint = rgbToHex(col);
         entry.iconTile = fallbackFor(entry.hex);
       }
@@ -1019,15 +1054,17 @@
         const model = place.model >= 0 && models[place.model] ? models[place.model] : null;
         if (model && Array.isArray(model.b) && model.b.length) {
           let fullIndex = -1;
-          let hasPartial = false;
+          let fullCount = 0;
+          let hasOther = false;
           for (let bi = 0; bi < model.b.length; bi += 1) {
             if (isFullBox(model.b[bi])) {
+              fullCount += 1;
               if (fullIndex < 0) fullIndex = bi;
             } else {
-              hasPartial = true;
+              hasOther = true;
             }
           }
-          if (fullIndex >= 0 && !hasPartial) {
+          if (fullCount === 1 && !hasOther) {
             const box = model.b[fullIndex];
             const faceSet = model.f[fullIndex] || [];
             const byDir = new Array(6).fill(null);
@@ -1050,7 +1087,9 @@
                   corners,
                   uvs: mapFaceUv(face, tile),
                   shade: DIR_SHADE[wd],
-                  tint: entry.faceTint ? entry.faceTint[fi] : null,
+                  tint: face[9] === 1
+                    ? entry.tintLinear
+                    : (face[9] === undefined && entry.faceTint ? entry.faceTint[fi] : null),
                   dir: wd,
                   boundary: true,
                 };
@@ -1087,13 +1126,25 @@
               const q = rotatePoint(e, place.x, place.y);
               return [q[0] / 16, q[1] / 16, q[2] / 16];
             });
+            const tinted = face[9] === 1;
+            const boundary = onBoundary(corners, wd);
+            if (tinted && model.b.length > 1) {
+              const n = DIR_NORMAL[wd];
+              for (const pt of corners) {
+                pt[0] += n[0] * 0.0015;
+                pt[1] += n[1] * 0.0015;
+                pt[2] += n[2] * 0.0015;
+              }
+            }
             list.push({
               corners,
               uvs: mapFaceUv(face, tile),
               shade: DIR_SHADE[wd],
-              tint: entry.faceTint ? entry.faceTint[fi] : null,
+              tint: tinted
+                ? entry.tintLinear
+                : (face[9] === undefined && entry.faceTint ? entry.faceTint[fi] : null),
               dir: wd,
-              boundary: onBoundary(corners, wd),
+              boundary,
             });
           }
         }
@@ -1115,6 +1166,69 @@
 
     const regions = [];
     const framesOut = [];
+
+    /* 容器内容物：箱子、潜影盒、漏斗、熔炉等方块实体里的 Items */
+    const containerMap = new Map();
+    const containers = [];
+    let containerWithItems = 0;
+    let containerItemTotal = 0;
+    const CONTAINER_TILES = new Set([
+      'chest', 'trapped_chest', 'barrel', 'hopper', 'dispenser', 'dropper',
+      'furnace', 'blast_furnace', 'smoker', 'brewing_stand',
+      'campfire', 'soul_campfire', 'chiseled_bookshelf', 'crafter',
+      'jukebox', 'lectern', 'shulker_box',
+    ]);
+
+    const readContainerStack = (stack, depth, slotOverride) => {
+      if (!stack || typeof stack !== 'object' || depth > 4) return null;
+      const rawId = stack.id != null ? stack.id : stack.Id;
+      const id = typeof rawId === 'string' ? rawId.replace(/^minecraft:/, '') : '';
+      const rawCount = stack.Count != null ? stack.Count : (stack.count != null ? stack.count : 1);
+      const count = Math.max(0, Math.trunc(Number(rawCount) || 0));
+      if (!id || id === 'air' || count <= 0) return null;
+      const rawSlot = slotOverride != null ? slotOverride
+        : (stack.Slot != null ? stack.Slot : (stack.slot != null ? stack.slot : -1));
+      const slot = Number.isFinite(Number(rawSlot)) ? Math.trunc(Number(rawSlot)) : -1;
+
+      const nested = [];
+      const tag = stack.tag || stack.Tag;
+      const blockEntity = tag && tag.BlockEntityTag;
+      if (blockEntity && Array.isArray(blockEntity.Items)) {
+        readContainerStacks(blockEntity.Items, depth + 1, nested);
+      }
+      const components = stack.components;
+      if (components && typeof components === 'object') {
+        for (const key of ['minecraft:container', 'minecraft:bundle_contents']) {
+          const list = components[key];
+          if (!Array.isArray(list)) continue;
+          for (const cell of list) {
+            if (!cell || typeof cell !== 'object') continue;
+            const inner = cell.item || cell.Item || cell;
+            const innerSlot = cell.item || cell.Item ? cell.slot : null;
+            const parsed = readContainerStack(inner, depth + 1, innerSlot);
+            if (parsed) nested.push(parsed);
+          }
+        }
+      }
+      return { id, count, slot, nested };
+    };
+
+    const readContainerStacks = (list, depth, out) => {
+      if (!Array.isArray(list) || depth > 4) return out;
+      for (const stack of list) {
+        const parsed = readContainerStack(stack, depth, null);
+        if (parsed) out.push(parsed);
+      }
+      return out;
+    };
+
+    const addContainerTotals = (entries) => {
+      for (const entry of entries) {
+        containerMap.set(entry.id, (containerMap.get(entry.id) || 0) + entry.count);
+        containerItemTotal += entry.count;
+        addContainerTotals(entry.nested);
+      }
+    };
     let totalVolume = 0;
     let blocks = 0;
     const keys = Object.keys(regionNode);
@@ -1206,19 +1320,41 @@
       const minY = Math.trunc(Number(pos.y) || 0) + Math.min(0, sy + 1);
       const minZ = Math.trunc(Number(pos.z) || 0) + Math.min(0, sz + 1);
 
-      if (textured && Array.isArray(raw.TileEntities)) {
+      if (Array.isArray(raw.TileEntities)) {
         for (const tile of raw.TileEntities) {
           if (!tile || typeof tile !== 'object') continue;
           const tileId = String(tile.id || tile.Id || '').replace(/^minecraft:/, '');
-          if (tileId !== 'item_frame' && tileId !== 'glow_item_frame') continue;
           const tx = tile.x != null ? Number(tile.x) : (Array.isArray(tile.Pos) ? Number(tile.Pos[0]) : 0);
           const ty = tile.y != null ? Number(tile.y) : (Array.isArray(tile.Pos) ? Number(tile.Pos[1]) : 0);
           const tz = tile.z != null ? Number(tile.z) : (Array.isArray(tile.Pos) ? Number(tile.Pos[2]) : 0);
+          // 正常 litematic 里方块实体的坐标是区域内的 0..size-1；
+          // 少数第三方工具会直接写图纸绝对坐标，这种情况直接用它。
+          const localTile = tx >= 0 && tx < w && ty >= 0 && ty < h && tz >= 0 && tz < l;
+          const baseX = localTile ? minX : 0;
+          const baseY = localTile ? minY : 0;
+          const baseZ = localTile ? minZ : 0;
+
+          if (Array.isArray(tile.Items) || CONTAINER_TILES.has(tileId)) {
+            const contents = [];
+            if (Array.isArray(tile.Items)) readContainerStacks(tile.Items, 0, contents);
+            if (contents.length) containerWithItems += 1;
+            addContainerTotals(contents);
+            containers.push({
+              id: tileId || 'container',
+              x: baseX + tx,
+              y: baseY + ty,
+              z: baseZ + tz,
+              items: contents,
+            });
+          }
+
+          if (!textured) continue;
+          if (tileId !== 'item_frame' && tileId !== 'glow_item_frame') continue;
           const item = tile.Item || tile.item;
           framesOut.push({
-            x: Math.trunc(Number(pos.x) || 0) + tx + 0.5,
-            y: Math.trunc(Number(pos.y) || 0) + ty + 0.5,
-            z: Math.trunc(Number(pos.z) || 0) + tz + 0.5,
+            x: baseX + tx + 0.5,
+            y: baseY + ty + 0.5,
+            z: baseZ + tz + 0.5,
             facing: Number(tile.Facing != null ? tile.Facing : (tile.facing != null ? tile.facing : 2)) || 0,
             rotation: Number(tile.ItemRotation != null ? tile.ItemRotation
               : (tile.Rotation != null ? tile.Rotation : (tile.rotation != null ? tile.rotation : 0))) || 0,
@@ -1490,6 +1626,52 @@
       opaqueWriter.ox = transparentWriter.ox = doubleWriter.ox = capWriter.ox = capTransparentWriter.ox = r.minX - cx;
       opaqueWriter.oy = transparentWriter.oy = doubleWriter.oy = capWriter.oy = capTransparentWriter.oy = r.minY - cy;
       opaqueWriter.oz = transparentWriter.oz = doubleWriter.oz = capWriter.oz = capTransparentWriter.oz = r.minZ - cz;
+
+      /* 环境光遮蔽：面角上相邻的不透明方块越多，顶点越暗，和原版平滑光照一个道理 */
+      const AO_LEVELS = [0.5, 0.68, 0.84, 1];
+      const aoScratch = [1, 1, 1, 1];
+      const occludesAt = (ax, ay, az) => {
+        if (ax < 0 || ay < 0 || az < 0 || ax >= w || ay >= h || az >= l) return 0;
+        const c = idx[(ay * l + az) * w + ax];
+        if (!c) return 0;
+        const other = entries[c - 1];
+        return other.kind === 1 && other.occludes !== false ? 1 : 0;
+      };
+      const faceAO = (dir, x, y, z) => {
+        const corners = FACES[dir].corners;
+        for (let k = 0; k < 4; k += 1) {
+          const c = corners[k];
+          let a;
+          let b;
+          let d;
+          if (dir === 0 || dir === 1) {
+            const dy = dir === 0 ? 1 : -1;
+            const sx = c[0] ? 1 : -1;
+            const sz = c[2] ? 1 : -1;
+            a = occludesAt(x + sx, y + dy, z);
+            b = occludesAt(x, y + dy, z + sz);
+            d = occludesAt(x + sx, y + dy, z + sz);
+          } else if (dir === 2 || dir === 3) {
+            const dx = dir === 2 ? 1 : -1;
+            const sy = c[1] ? 1 : -1;
+            const sz = c[2] ? 1 : -1;
+            a = occludesAt(x + dx, y + sy, z);
+            b = occludesAt(x + dx, y, z + sz);
+            d = occludesAt(x + dx, y + sy, z + sz);
+          } else {
+            const dz = dir === 4 ? 1 : -1;
+            const sx = c[0] ? 1 : -1;
+            const sy = c[1] ? 1 : -1;
+            a = occludesAt(x + sx, y, z + dz);
+            b = occludesAt(x, y + sy, z + dz);
+            d = occludesAt(x + sx, y + sy, z + dz);
+          }
+          const level = (a && b) ? 0 : 3 - (a + b + d);
+          aoScratch[k] = AO_LEVELS[level];
+        }
+        return aoScratch;
+      };
+
       const visible = (code, type, nb) => {
         if (nb === 0) return true;
         const nt = types[nb - 1];
@@ -1568,12 +1750,12 @@
               : (textured && entry.double ? doubleWriter : opaqueWriter);
             if (textured && entry.full) {
               const ff = entry.fullFaces;
-              if (ff[0] && (y === h - 1 || fullVisible(entry, code, idx[at + layer]))) writeQuad(target, ff[0], entry, x, y, z);
-              if (ff[1] && (y === 0 || fullVisible(entry, code, idx[at - layer]))) writeQuad(target, ff[1], entry, x, y, z);
-              if (ff[2] && (x === w - 1 || fullVisible(entry, code, idx[at + 1]))) writeQuad(target, ff[2], entry, x, y, z);
-              if (ff[3] && (x === 0 || fullVisible(entry, code, idx[at - 1]))) writeQuad(target, ff[3], entry, x, y, z);
-              if (ff[4] && (z === l - 1 || fullVisible(entry, code, idx[at + w]))) writeQuad(target, ff[4], entry, x, y, z);
-              if (ff[5] && (z === 0 || fullVisible(entry, code, idx[at - w]))) writeQuad(target, ff[5], entry, x, y, z);
+              if (ff[0] && (y === h - 1 || fullVisible(entry, code, idx[at + layer]))) writeQuad(target, ff[0], entry, x, y, z, faceAO(0, x, y, z));
+              if (ff[1] && (y === 0 || fullVisible(entry, code, idx[at - layer]))) writeQuad(target, ff[1], entry, x, y, z, faceAO(1, x, y, z));
+              if (ff[2] && (x === w - 1 || fullVisible(entry, code, idx[at + 1]))) writeQuad(target, ff[2], entry, x, y, z, faceAO(2, x, y, z));
+              if (ff[3] && (x === 0 || fullVisible(entry, code, idx[at - 1]))) writeQuad(target, ff[3], entry, x, y, z, faceAO(3, x, y, z));
+              if (ff[4] && (z === l - 1 || fullVisible(entry, code, idx[at + w]))) writeQuad(target, ff[4], entry, x, y, z, faceAO(4, x, y, z));
+              if (ff[5] && (z === 0 || fullVisible(entry, code, idx[at - w]))) writeQuad(target, ff[5], entry, x, y, z, faceAO(5, x, y, z));
               if (capsEnabled) {
                 const topNb = y === h - 1 ? 0 : idx[at + layer];
                 if (topNb !== 0 && !fullVisible(entry, code, topNb)) {
@@ -1595,12 +1777,12 @@
                 }
               }
             } else {
-              if (y === h - 1 || visible(code, type, idx[at + layer])) writeFace(target, x, y, z, entry, FACES[0]);
-              if (y === 0 || visible(code, type, idx[at - layer])) writeFace(target, x, y, z, entry, FACES[1]);
-              if (x === w - 1 || visible(code, type, idx[at + 1])) writeFace(target, x, y, z, entry, FACES[2]);
-              if (x === 0 || visible(code, type, idx[at - 1])) writeFace(target, x, y, z, entry, FACES[3]);
-              if (z === l - 1 || visible(code, type, idx[at + w])) writeFace(target, x, y, z, entry, FACES[4]);
-              if (z === 0 || visible(code, type, idx[at - w])) writeFace(target, x, y, z, entry, FACES[5]);
+              if (y === h - 1 || visible(code, type, idx[at + layer])) writeFace(target, x, y, z, entry, FACES[0], faceAO(0, x, y, z));
+              if (y === 0 || visible(code, type, idx[at - layer])) writeFace(target, x, y, z, entry, FACES[1], faceAO(1, x, y, z));
+              if (x === w - 1 || visible(code, type, idx[at + 1])) writeFace(target, x, y, z, entry, FACES[2], faceAO(2, x, y, z));
+              if (x === 0 || visible(code, type, idx[at - 1])) writeFace(target, x, y, z, entry, FACES[3], faceAO(3, x, y, z));
+              if (z === l - 1 || visible(code, type, idx[at + w])) writeFace(target, x, y, z, entry, FACES[4], faceAO(4, x, y, z));
+              if (z === 0 || visible(code, type, idx[at - w])) writeFace(target, x, y, z, entry, FACES[5], faceAO(5, x, y, z));
             }
             if (textured && entry.waterFaces) {
               const wf = entry.waterFaces;
@@ -1895,6 +2077,18 @@
       fallbackTiles,
       materials,
       topBlocks,
+      containers: containers.map((c) => ({
+        id: c.id,
+        coord: [c.x - minX, c.y - minY, c.z - minZ],
+        pos: [c.x + 0.5 - cx, c.y + 0.5 - cy, c.z + 0.5 - cz],
+        items: c.items,
+      })).sort((a, b) => a.coord[1] - b.coord[1]
+        || a.coord[2] - b.coord[2]
+        || a.coord[0] - b.coord[0]),
+      containerItems: Array.from(containerMap, ([id, count]) => ({ id, count }))
+        .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)),
+      containerCount: containerWithItems,
+      containerItemTotal,
       opaque,
       transparent,
       doubleSided,

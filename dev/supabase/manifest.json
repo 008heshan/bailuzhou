@@ -19,6 +19,11 @@
     "phase11-join-hardening.sql",
     "phase12-retention.sql",
     "phase13-projections.sql",
+    "phase14-rooms-favorites.sql",
+    "phase15-room-uploads.sql",
+    "phase16-covers-votes.sql",
+    "phase17-tags-votes-versions.sql",
+    "phase18-community-help-music.sql",
     "seed-members.sql",
     "seed.sql",
     "copy.sql"

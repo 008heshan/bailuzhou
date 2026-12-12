@@ -9,6 +9,10 @@
 (() => {
   'use strict';
 
+  // 给遮罩保险丝一个「数据层确实跑起来了」的信号：
+  // 脚本加载失败时，app.js 才知道该兜底揭幕，而不是一直等。
+  window.__bzDataStarted = true;
+
   const cfg = window.BAILUZHOU_BACKEND || {};
   const md = window.BZmd || {
     html: (s) => String(s == null ? '' : s),
@@ -265,6 +269,10 @@
 
   const PAGE_SIZE = 10;
   const POST_Q = 'select=*&status=eq.published&order=pinned.desc,created_at.desc';
+  // 树洞单开一条查询：主动态里不混匿名帖，两边各看各的。
+  // is_anonymous 是 phase18 才有的列，没跑迁移时请求会 400，调用处会降级。
+  const FEED_Q = POST_Q + '&is_anonymous=eq.false';
+  const TREE_Q = 'select=*&status=eq.published&is_anonymous=eq.true&order=created_at.desc';
   const ARTICLE_Q = 'select=*&status=eq.published&order=pinned.desc,published_on.desc';
 
   function cleanMore(kind) {
@@ -378,19 +386,68 @@
 
   const postHref = (p) => '/main/p/?id=' + encodeURIComponent(p.id);
 
+  /* ---------- 互链 ----------
+     帖子可以挂一个「关联对象」：作品 / 投影 / 另一篇帖子 / 文章。
+     只存类型 + 标识 + 标题快照，渲染时拼回链接，不用回表。 */
+  const LINK_KIND = { work: '作品', projection: '投影', post: '帖子', article: '文章' };
+
+  const linkHref = (kind, ref) => {
+    const id = encodeURIComponent(String(ref || ''));
+    if (!ref) return '';
+    if (kind === 'work') return '/main/work/?id=' + id;
+    if (kind === 'projection') return '/main/projection/?id=' + id;
+    if (kind === 'post') return '/main/p/?id=' + id;
+    if (kind === 'article') return '/main/a/?slug=' + id;
+    return '';
+  };
+
+  /* 从粘贴的站内链接里认出类型和标识；认不出就返回 null */
+  const parseLink = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    let url;
+    try { url = new URL(s, location.origin); } catch (e) { return null; }
+    if (url.origin !== location.origin) return null;
+    const q = url.searchParams;
+    if (/^\/main\/work\/?$/.test(url.pathname) && q.get('id')) return { kind: 'work', ref: q.get('id') };
+    if (/^\/main\/projection\/?$/.test(url.pathname) && q.get('id')) return { kind: 'projection', ref: q.get('id') };
+    if (/^\/main\/p\/?$/.test(url.pathname) && q.get('id')) return { kind: 'post', ref: q.get('id') };
+    if (/^\/main\/a\/?$/.test(url.pathname) && q.get('slug')) return { kind: 'article', ref: q.get('slug') };
+    return null;
+  };
+
+  const linkChip = (p) => {
+    const href = linkHref(p.link_kind, p.link_ref);
+    if (!href) return '';
+    const label = LINK_KIND[p.link_kind] || '关联';
+    const title = p.link_title || p.link_ref;
+    return `<a class="topic-link" href="${esc(href)}" data-kind="${esc(p.link_kind)}">
+      <span class="tl-kind">${esc(label)}</span>
+      <span class="tl-title">${esc(title)}</span>
+      <span class="tl-go" aria-hidden="true">↗</span>
+    </a>`;
+  };
+
   const postCard = (p) => {
+    const anon = !!p.is_anonymous;
     const who = authorOf(p);
     const excerpt = md.plain(p.body, 150);
     const hasImg = String(p.body || '').indexOf('![') >= 0;
-    const whoName = `${esc(who.name)}<small>${esc(who.group)}</small>`;
-    const whoHtml = who.id && PROFILES[who.id]
+    const name = anon ? '树洞' : who.name;
+    const group = anon ? '匿名' : who.group;
+    const whoName = `${esc(name)}<small>${esc(group)}</small>`;
+    const whoHtml = !anon && who.id && PROFILES[who.id]
       ? `<a class="who" href="/main/islander/?id=${encodeURIComponent(who.id)}">${whoName}</a>`
       : `<div class="who">${whoName}</div>`;
-    return `<article class="topic${p.pinned ? ' is-pinned' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal data-post="${esc(p.id)}">
+    const avHtml = anon
+      ? '<span class="avatar is-tree" aria-hidden="true">洞</span>'
+      : `<span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>`;
+    return `<article class="topic${p.pinned ? ' is-pinned' : ''}${anon ? ' is-tree' : ''}" data-cat="${esc(p.category || 'daily')}" data-reveal data-post="${esc(p.id)}">
       <div class="topic-head">
-        <span class="avatar${who.avatar ? ' has-skin' : ''}">${userAvatar(who)}</span>
+        ${avHtml}
         ${whoHtml}
         ${p.pinned ? '<span class="tag-pin">置顶</span>' : ''}
+        ${anon ? '<span class="tag-tree">树洞</span>' : ''}
         <span class="when">${esc(ago(p.created_at))}</span>
       </div>
       <a class="topic-open" href="${postHref(p)}">
@@ -399,6 +456,7 @@
         ${p.cover_url ? `<div class="topic-img"><img src="${esc(p.cover_url)}" alt="${esc(p.title || '')}" loading="lazy" decoding="async"${p.id ? ` style="view-transition-name: post-cover-${esc(p.id)}"` : ''}></div>` : ''}
         ${!p.cover_url && hasImg ? '<span class="topic-more">含图片 · 点开看</span>' : ''}
       </a>
+      ${linkChip(p)}
       <div class="topic-actions">
         <button class="act like" type="button" data-like="${esc(p.id)}" aria-pressed="false" aria-label="点赞">${ICON.heart}<b>${p.likes || 0}</b></button>
         <a class="act" href="${postHref(p)}#comments" aria-label="评论">${ICON.chat}<b>${p.comments || 0}</b></a>
@@ -690,6 +748,7 @@
   async function run() {
     const need = [];
     const feedList = $('#feedList');
+    const treeList = $('#thList');
     const postList = $('#postList');
     const membersBox = $('.members');
     const coreGrid = $('#coreGrid');
@@ -700,13 +759,20 @@
     const machineList = $('#machineList');
     const seatList = $('#seatList');
 
+    // 定时帖到点翻牌：先翻再读，刚过点的那条能立刻出现在列表里。
+    // phase18 没跑时这个函数不存在，静默跳过。
+    if (feedList || treeList) {
+      try { await rpc('publish_due_posts'); } catch (e) { /* 没这函数就用旧逻辑 */ }
+    }
+
     // 文案由 site-copy.js 并行处理；这里只管列表数据，最后等文案就位再揭幕
 
     // 社区页要显示作者头像，先把资料拿到
     const needProfiles = !!(feedList || postList);
     const profilesLoad = needProfiles ? loadProfiles() : Promise.resolve();
 
-    if (feedList) need.push(api('posts', POST_Q + '&limit=' + PAGE_SIZE));
+    if (feedList) need.push(api('posts', FEED_Q + '&limit=' + PAGE_SIZE));
+    if (treeList) need.push(api('posts', TREE_Q + '&limit=' + PAGE_SIZE));
     if (postList) need.push(api('articles', ARTICLE_Q + '&limit=' + PAGE_SIZE));
     if (membersBox) need.push(api('members', 'select=*&status=eq.published&order=sort.asc'));
     if (worksGrid) need.push(api('works', 'select=*&status=eq.published&order=sort.asc'));
@@ -737,8 +803,13 @@
 
     // 社区页的数据容器带 data-allow-empty：空了就显示空状态，不回退到假内容
     if (feedList) {
-      const rows = take();
-      if (rows || feedList.hasAttribute('data-allow-empty')) {
+      let rows = take();
+      // 没跑 phase18 时 is_anonymous 不存在，带条件的查询会失败：退回老查询，本地过滤
+      if (!rows) {
+        const all = await api('posts', POST_Q + '&limit=' + PAGE_SIZE).catch(() => null);
+        rows = all ? all.filter((r) => !r.is_anonymous) : [];
+      }
+      {
         const list = rows || [];
         feedRows = list;
         touched = swap(feedList, list.length ? list.map(postCard).join('') : blankCard('posts')) || touched;
@@ -746,6 +817,24 @@
         reveal(feedList);
         if (list.length >= PAGE_SIZE) mountMore(feedList, 'posts', list.length);
       }
+    }
+    if (treeList) {
+      const rows = take();
+      const list = rows || [];
+      if (!rows) {
+        // 查询直接失败（多半是数据库还没升级），给一句人话而不是空白
+        touched = swap(treeList, `<div class="feed-blank" data-reveal>
+          <b>树洞正在开凿</b>
+          <p>这块还没开通，过两天再来看看。想写的东西先发在社区动态里也一样。</p>
+        </div>`) || touched;
+      } else {
+        touched = swap(treeList, list.length ? list.map(postCard).join('') : `<div class="feed-blank" data-reveal>
+          <b>树洞里还没有声音</b>
+          <p>不用署名，说一句就走。第一句等你说。</p>
+        </div>`) || touched;
+      }
+      reveal(treeList);
+      treeList.classList.toggle('is-blank', !list.length);
     }
     if (postList) {
       const rows = take();
@@ -820,7 +909,7 @@
         touched = swap(worksGrid, list.length
           ? list.map(workCard).join('')
           : blankCard('works')) || touched;
-        worksGrid.classList.remove('is-loading');
+        worksGrid.classList.remove('is-loading', 'cms-skeleton');
         reveal(worksGrid);
         if (list.length) setStat('works-count', list.length);
       }
@@ -897,6 +986,35 @@
     window.BZAuth.onChange(() => { syncMyCard(); });
   }
 
+  /* ---------- 左栏草稿：发布 / 删除 ---------- */
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-post-send], [data-post-drop]');
+    if (!btn) return;
+    e.preventDefault();
+    const st = window.BZAuth ? await window.BZAuth.ready : null;
+    if (!st || !st.session) return;
+    const send = btn.hasAttribute('data-post-send');
+    const id = send ? btn.dataset.postSend : btn.dataset.postDrop;
+    if (!id) return;
+    btn.disabled = true;
+    try {
+      if (send) {
+        const { error } = await st.client.from('posts').update({ status: 'pending' }).eq('id', id);
+        if (error) throw error;
+        toast('已提交审核');
+      } else {
+        const { error } = await st.client.from('posts').delete().eq('id', id);
+        if (error) throw error;
+        toast('已删除');
+      }
+    } catch (err) {
+      toast('没成功：' + ((err && err.message) || '未知错误'));
+      btn.disabled = false;
+      return;
+    }
+    syncMyCard();
+  });
+
   /* ---------- 右栏：今日热议 ---------- */
   function syncHot(rows) {
     const card = document.querySelector('#hotCard');
@@ -932,8 +1050,13 @@
 
     let mine = [];
     try {
-      mine = await api('posts', 'select=id,title,status,created_at&author_id=eq.' + st.session.user.id + '&order=created_at.desc&limit=5');
-    } catch (e) { /* 没权限就当没有 */ }
+      mine = await api('posts', 'select=id,title,status,created_at,publish_at&author_id=eq.' + st.session.user.id + '&order=created_at.desc&limit=8');
+    } catch (e) {
+      // 没跑 phase18 时没有 publish_at 列，退回老查询
+      try {
+        mine = await api('posts', 'select=id,title,status,created_at&author_id=eq.' + st.session.user.id + '&order=created_at.desc&limit=8');
+      } catch (e2) { /* 没权限就当没有 */ }
+    }
 
     const who = card.querySelector('[data-me]');
     if (who) {
@@ -964,9 +1087,27 @@
         feed.innerHTML = '<p class="rail-empty">还没发过东西。投稿过审后会出现在这里。</p>';
       } else {
         feed.innerHTML = mine.map((r) => {
-          const tag = r.status === 'published' ? '' : r.status === 'pending' ? '<em>待审</em>' : '<em>草稿</em>';
-          const href = r.status === 'published' ? postHref(r) : '/main/account/';
-          return `<a class="rail-row" href="${href}"><span class="rr-t">${esc(r.title || '（无标题）')}</span>${tag || `<span>${esc(ago(r.created_at))}</span>`}</a>`;
+          if (r.status === 'published') {
+            return `<a class="rail-row" href="${postHref(r)}"><span class="rr-t">${esc(r.title || '（无标题）')}</span><span>${esc(ago(r.created_at))}</span></a>`;
+          }
+          const tag = r.status === 'draft' ? '草稿' : r.status === 'scheduled' ? '定时' : '待审';
+          let sub = '';
+          if (r.status === 'scheduled' && r.publish_at) {
+            const d = new Date(r.publish_at);
+            if (!Number.isNaN(d.getTime())) {
+              const pad = (n) => String(n).padStart(2, '0');
+              sub = `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            }
+          }
+          return `<div class="rail-row is-draft">
+            <span class="rr-t">${esc(r.title || '（无标题）')}</span>
+            <em>${tag}</em>
+            ${sub ? `<span class="rr-sub">${esc(sub)}</span>` : ''}
+            <span class="rr-acts">
+              ${r.status === 'draft' ? `<button type="button" data-post-send="${esc(r.id)}">发布</button>` : ''}
+              <button type="button" data-post-drop="${esc(r.id)}">删除</button>
+            </span>
+          </div>`;
         }).join('');
       }
     }
@@ -1293,6 +1434,9 @@
   /* ---------- 发布动态 ---------- */
 
   let pmCat = 'daily';
+  let pmMode = 'dynamic';   // dynamic 实名动态 / treehole 树洞
+  let pmWhen = 'now';       // now 立即投稿 / draft 存草稿 / schedule 定时
+  let pmLink = null;        // { kind, ref, title }
 
   const sayPm = (text, ok) => {
     const m = $('#pmMsg');
@@ -1311,7 +1455,7 @@
     document.body.classList.remove('is-pm-open');
   };
 
-  const openPublish = async () => {
+  const openPublish = async (mode) => {
     const modal = $('#publishModal');
     if (!modal) return;
     hidePm();
@@ -1323,7 +1467,26 @@
     const form = $('#publishForm');
     if (form) form.reset();
     pmCat = 'daily';
+    pmMode = mode === 'treehole' ? 'treehole' : 'dynamic';
+    pmWhen = 'now';
+    pmLink = null;
     $$('.pm-cats .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.cat === 'daily'));
+    $$('.pm-mode .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.mode === pmMode));
+    $$('.pm-when .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.when === 'now'));
+    const at = $('#pmWhenAt');
+    if (at) { at.hidden = true; at.value = ''; }
+    const modeHint = $('#pmModeHint');
+    if (modeHint) {
+      modeHint.textContent = pmMode === 'treehole'
+        ? '树洞里不显示名字和头像，管理员也只看得到编号。'
+        : '实名发在社区动态，过审后出现在列表里。';
+    }
+    const whenHint = $('#pmWhenHint');
+    if (whenHint) whenHint.textContent = '立即投稿会进审核队列；草稿只有自己看得见。';
+    const linkHint = $('#pmLinkHint');
+    if (linkHint) { linkHint.textContent = '关联后，两边都能看到对方的入口。'; linkHint.classList.remove('ok'); }
+    const submitLabel = $('#pmSubmit');
+    if (submitLabel) submitLabel.textContent = '提交投稿';
     const thumbs = $('#pmThumbs');
     if (thumbs) { thumbs.innerHTML = ''; thumbs.hidden = true; }
     updatePmPreview();
@@ -1340,9 +1503,10 @@
   };
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-publish]')) {
+    const pubBtn = e.target.closest('[data-publish]');
+    if (pubBtn) {
       e.preventDefault();
-      openPublish();
+      openPublish(pubBtn.dataset.publish === 'treehole' ? 'treehole' : 'dynamic');
       return;
     }
     if (e.target.closest('[data-close]')) {
@@ -1350,9 +1514,47 @@
       return;
     }
     const chip = e.target.closest('.pm-cats .chip');
-    if (chip) {
+    if (chip && chip.dataset.cat) {
       pmCat = chip.dataset.cat;
-      $$('.pm-cats .chip').forEach((c) => c.classList.toggle('is-on', c === chip));
+      $$('.pm-cats .chip[data-cat]').forEach((c) => c.classList.toggle('is-on', c === chip));
+      return;
+    }
+    const modeBtn = e.target.closest('.pm-mode .chip');
+    if (modeBtn) {
+      pmMode = modeBtn.dataset.mode;
+      $$('.pm-mode .chip').forEach((c) => c.classList.toggle('is-on', c === modeBtn));
+      const hint = $('#pmModeHint');
+      if (hint) {
+        hint.textContent = pmMode === 'treehole'
+          ? '树洞里不显示名字和头像，管理员也只看得到编号。'
+          : '实名发在社区动态，过审后出现在列表里。';
+      }
+      return;
+    }
+    const whenBtn = e.target.closest('.pm-when .chip');
+    if (whenBtn) {
+      pmWhen = whenBtn.dataset.when;
+      $$('.pm-when .chip').forEach((c) => c.classList.toggle('is-on', c === whenBtn));
+      const at = $('#pmWhenAt');
+      const hint = $('#pmWhenHint');
+      const submit = $('#pmSubmit');
+      if (at) {
+        at.hidden = pmWhen !== 'schedule';
+        if (pmWhen === 'schedule' && !at.value) {
+          const d = new Date(Date.now() + 3600000);
+          d.setMinutes(0, 0, 0);
+          const pad = (n) => String(n).padStart(2, '0');
+          at.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+      if (hint) {
+        hint.textContent = pmWhen === 'draft'
+          ? '草稿只有自己看得见，随时回来接着写。'
+          : pmWhen === 'schedule'
+            ? '到点自动出现在列表里，不用守着。'
+            : '立即投稿会进审核队列；草稿只有自己看得见。';
+      }
+      if (submit) submit.textContent = pmWhen === 'draft' ? '存草稿' : pmWhen === 'schedule' ? '定时发布' : '提交投稿';
     }
   });
 
@@ -1451,6 +1653,56 @@
     if (e.target.matches('#publishForm textarea[name="body"]')) updatePmPreview();
   });
 
+  /* ---------- 互链：粘贴站内链接，认出对象并把标题取回来 ---------- */
+
+  const linkTitle = async (found) => {
+    try {
+      if (found.kind === 'work') {
+        const rows = await api('works', 'select=title&id=eq.' + encodeURIComponent(found.ref) + '&limit=1');
+        return (rows[0] && rows[0].title) || '';
+      }
+      if (found.kind === 'projection') {
+        const rows = await api('projections', 'select=title&id=eq.' + encodeURIComponent(found.ref) + '&limit=1');
+        return (rows[0] && rows[0].title) || '';
+      }
+      if (found.kind === 'post') {
+        const rows = await api('posts', 'select=title&id=eq.' + encodeURIComponent(found.ref) + '&limit=1');
+        return (rows[0] && rows[0].title) || '';
+      }
+      if (found.kind === 'article') {
+        const rows = await api('articles', 'select=title&slug=eq.' + encodeURIComponent(found.ref) + '&limit=1');
+        return (rows[0] && rows[0].title) || '';
+      }
+    } catch (e) { /* 读不到就用标识兜底 */ }
+    return '';
+  };
+
+  const pmLinkInput = document.querySelector('#publishForm input[name="link_url"]');
+  if (pmLinkInput) {
+    let linkTimer = 0;
+    pmLinkInput.addEventListener('input', () => {
+      clearTimeout(linkTimer);
+      const hint = $('#pmLinkHint');
+      const raw = pmLinkInput.value.trim();
+      const reset = (text) => {
+        pmLink = null;
+        if (hint) { hint.textContent = text; hint.classList.remove('ok'); }
+      };
+      if (!raw) { reset('关联后，两边都能看到对方的入口。'); return; }
+      const found = parseLink(raw);
+      if (!found) { reset('认不出这个链接，贴站内的作品 / 投影 / 帖子页地址。'); return; }
+      if (hint) hint.textContent = '正在找这个对象…';
+      linkTimer = setTimeout(async () => {
+        const title = await linkTitle(found);
+        pmLink = { kind: found.kind, ref: found.ref, title };
+        if (hint) {
+          hint.textContent = '已关联：' + (LINK_KIND[found.kind] || '') + ' · ' + (title || found.ref);
+          hint.classList.add('ok');
+        }
+      }, 380);
+    });
+  }
+
   const pubForm = $('#publishForm');
   if (pubForm) {
     pubForm.addEventListener('submit', async (e) => {
@@ -1469,42 +1721,108 @@
       const title = form.elements.title.value.trim();
       const body = form.elements.body.value.trim();
       const cover = form.elements.cover_url.value.trim();
+      const linkRaw = (form.elements.link_url && form.elements.link_url.value || '').trim();
       if (!title) { sayPm('标题不能空着。', false); form.elements.title.focus(); return; }
-      if (!body) { sayPm('正文不能空着。', false); form.elements.body.focus(); return; }
+      if (!body && pmWhen !== 'draft') { sayPm('正文不能空着。', false); form.elements.body.focus(); return; }
+
+      // 发布时机：立即 → 进审核；草稿 → 只有自己看得见；定时 → 存着，到点翻牌
+      let status = 'pending';
+      let publishAt = null;
+      if (pmWhen === 'draft') {
+        status = 'draft';
+      } else if (pmWhen === 'schedule') {
+        const at = $('#pmWhenAt');
+        const d = at && at.value ? new Date(at.value) : null;
+        if (!d || Number.isNaN(d.getTime())) { sayPm('先选一个发布时间。', false); return; }
+        if (d.getTime() < Date.now() + 60000) { sayPm('定时发布至少要比现在晚一分钟。', false); return; }
+        status = 'scheduled';
+        publishAt = d.toISOString();
+      }
+
+      // 互链：输入框里还有字但没解析出对象，先当场补一次
+      let link = pmLink;
+      if (!link && linkRaw) {
+        const found = parseLink(linkRaw);
+        if (!found) { sayPm('那个关联链接认不出来，换一个或者清空。', false); return; }
+        link = { kind: found.kind, ref: found.ref, title: await linkTitle(found) };
+      }
 
       const btn = $('#pmSubmit');
+      const oldLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = '提交中…';
 
-      const { error } = await st.client.from('posts').insert({
+      const payload = {
         title,
         body,
         category: pmCat,
         cover_url: cover || null,
         author_id: st.session.user.id,
         author_name: (st.profile && st.profile.nickname) || '成员',
-        status: 'pending',
-      });
+        status,
+        is_anonymous: pmMode === 'treehole',
+        publish_at: publishAt,
+        link_kind: link ? link.kind : null,
+        link_ref: link ? link.ref : null,
+        link_title: link ? (link.title || link.ref) : null,
+      };
+
+      let res = await st.client.from('posts').insert(payload);
+      let degraded = false;
+      // 没跑 phase18：新列不存在，退回老字段再试一次，至少能把内容发出去
+      if (res.error && (payload.is_anonymous || publishAt || link)) {
+        degraded = true;
+        res = await st.client.from('posts').insert({
+          title,
+          body,
+          category: pmCat,
+          cover_url: cover || null,
+          author_id: st.session.user.id,
+          author_name: (st.profile && st.profile.nickname) || '成员',
+          status: 'pending',
+        });
+      }
 
       btn.disabled = false;
-      btn.textContent = '提交投稿';
+      btn.textContent = oldLabel;
 
-      if (error) {
-        sayPm('没提交成功：' + error.message, false);
+      if (res.error) {
+        sayPm('没提交成功：' + res.error.message, false);
         return;
       }
-      sayPm('已提交，等管理员过审就会出现在动态里。', true);
+      sayPm(degraded
+        ? '已提交（数据库还没升级，匿名 / 定时 / 互链这次没生效）。'
+        : pmWhen === 'draft'
+          ? '已存草稿，左栏「我的最近动态」里能接着改。'
+          : pmWhen === 'schedule'
+            ? '已排期，到点自动出现在列表里。'
+            : pmMode === 'treehole'
+              ? '已投进树洞，过审后匿名出现。'
+              : '已提交，等管理员过审就会出现在动态里。', true);
       form.reset();
       pmCat = 'daily';
+      pmMode = 'dynamic';
+      pmWhen = 'now';
+      pmLink = null;
       $$('.pm-cats .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.cat === 'daily'));
+      $$('.pm-mode .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.mode === 'dynamic'));
+      $$('.pm-when .chip').forEach((c) => c.classList.toggle('is-on', c.dataset.when === 'now'));
+      const atBox = $('#pmWhenAt');
+      if (atBox) { atBox.hidden = true; atBox.value = ''; }
       const thumbs = $('#pmThumbs');
       if (thumbs) { thumbs.innerHTML = ''; thumbs.hidden = true; }
       updatePmPreview();
+      syncMyCard();
       setTimeout(closePublish, 1600);
     });
   }
 
-  const start = () => run().catch(() => { /* 静默退回静态内容 */ });
+  const start = () => run().catch(() => { /* 静默退回静态内容 */ }).finally(() => {
+    // 数据层中途出错也要揭开遮罩，不能让页面一直空着
+    if (document.documentElement.classList.contains('cms-ready')) return;
+    document.documentElement.classList.add('cms-ready');
+    document.dispatchEvent(new CustomEvent('bz:ready'));
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);

@@ -57,6 +57,11 @@
     'solved_at', 'created_at', 'updated_at',
   ].join(',');
 
+  // 工单化字段是 phase18 才加的，单独拼；读不到就退回 COLS，页面照常
+  const EXTRA_COLS = ',ticket_no,priority,rating,rating_note';
+
+  const PRIORITY = { 1: '低', 2: '普通', 3: '高', 4: '紧急' };
+
   const HEADERS = {
     apikey: KEY,
     Authorization: 'Bearer ' + KEY,
@@ -131,6 +136,7 @@
     activeId: null,
     contacts: Object.create(null),
     seenStats: false,
+    board: new URLSearchParams(location.search).get('view') === 'board',
     q: (new URLSearchParams(location.search).get('q') || '').trim(),
   };
 
@@ -267,13 +273,21 @@
       : '';
     const loc = it.location ? '<span class="hr-loc">' + esc(clean(it.location)) + '</span>' : '';
     const reward = it.reward ? '<span class="hr-reward">' + esc(clean(it.reward)) + '</span>' : '';
+    const ticket = it.ticket_no ? '<span class="hr-ticket">' + esc(it.ticket_no) + '</span>' : '';
+    const pri = Number(it.priority) >= 4
+      ? '<span class="hr-pri is-4">' + esc(copy('help_labels.pri_urgent', '紧急')) + '</span>'
+      : Number(it.priority) === 3
+        ? '<span class="hr-pri is-3">' + esc(copy('help_labels.pri_high', '高优')) + '</span>'
+        : '';
     return '<article class="hr-card' + (it.status === 'solved' ? ' is-solved' : '') + '"' +
       ' data-id="' + esc(it.id) + '" tabindex="0" role="button"' +
       ' aria-label="' + esc(copy('help_labels.card_aria', '查看求助：') + title) + '">' +
       '<div class="hr-top">' +
         statusPill(it.status) +
+        ticket +
         '<span class="hr-cat">' + esc(cat) + '</span>' +
         urgent +
+        pri +
         '<time class="hr-time" datetime="' + esc(it.created_at) + '" title="' + esc(fullTime(it.created_at)) + '">' + esc(relTime(it.created_at)) + '</time>' +
       '</div>' +
       '<h3 class="hr-title">' + esc(title) + '</h3>' +
@@ -395,6 +409,61 @@
     el.reset.dataset.retry = '1';
   };
 
+  /* ---------- 看板 ----------
+     同一批数据换个排法：三列按状态摆，列内按优先级往下掉。
+     列表和看板共用卡片点击，点开都是同一个详情弹层。 */
+
+  const BOARD_COLS = [
+    { key: 'open', label: '等待认领' },
+    { key: 'claimed', label: '处理中' },
+    { key: 'solved', label: '已解决' },
+  ];
+
+  const boardCard = (it) => {
+    const title = clean(it.title) || copy('help_labels.fallback_title', '未命名求助');
+    const author = clean(it.author_name) || copy('help_labels.fallback_name', '岛民');
+    const pri = Number(it.priority) || 2;
+    const helper = it.status !== 'open' && clean(it.helper_name)
+      ? '<span class="hr-loc">' + esc(clean(it.helper_name)) + '</span>' : '';
+    return '<article class="hr-card is-board" data-id="' + esc(it.id) + '" tabindex="0" role="button"' +
+      ' data-pri="' + pri + '">' +
+      '<div class="hr-top">' +
+        (it.ticket_no ? '<span class="hr-ticket">' + esc(it.ticket_no) + '</span>' : '<span class="hr-cat">' + esc(CATS[it.category] || '其他') + '</span>') +
+        (pri >= 4 ? '<span class="hr-pri is-4">紧急</span>' : pri === 3 ? '<span class="hr-pri is-3">高优</span>' : '') +
+        '<time class="hr-time">' + esc(relTime(it.created_at)) + '</time>' +
+      '</div>' +
+      '<h3 class="hr-title">' + esc(title) + '</h3>' +
+      '<div class="hr-foot">' +
+        '<span class="hr-who"><i class="hr-ava" aria-hidden="true">' + esc(initialOf(author)) + '</i>' + esc(author) + '</span>' +
+        helper +
+        '<span class="hr-go" aria-hidden="true">→</span>' +
+      '</div>' +
+    '</article>';
+  };
+
+  const renderBoard = (box, rows) => {
+    if (!box) return;
+    box.innerHTML = BOARD_COLS.map((col) => {
+      const items = rows
+        .filter((r) => r.status === col.key)
+        .sort((a, b) => (Number(b.priority) || 2) - (Number(a.priority) || 2));
+      return '<section class="hb-col" data-col="' + col.key + '">' +
+        '<header><b>' + esc(col.label) + '</b><span>' + items.length + '</span></header>' +
+        '<div class="hb-body">' +
+          (items.length ? items.map(boardCard).join('') : '<p class="hb-empty">空着</p>') +
+        '</div>' +
+      '</section>';
+    }).join('');
+  };
+
+  const paintBoardToggle = () => {
+    $$('[data-hview]').forEach((btn) => {
+      const on = (btn.dataset.hview === 'board') === state.board;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  };
+
   const renderList = () => {
     if (state.loading) return;
     if (!state.wired && !state.items.length) return;
@@ -403,6 +472,23 @@
     if (!list) return;
 
     const rows = filtered();
+    const board = $('#hrBoard');
+
+    // 看板模式：列表让位，三列铺开
+    if (state.board) {
+      if (list) list.hidden = true;
+      if (el.box) el.box.hidden = true;
+      if (board) {
+        board.hidden = false;
+        renderBoard(board, rows);
+      }
+      paintBoardToggle();
+      updateSearchUi();
+      return;
+    }
+    if (board) board.hidden = true;
+    paintBoardToggle();
+
     if (!rows.length) {
       if (state.q.trim()) {
         showEmpty({
@@ -485,12 +571,16 @@
     }
 
     try {
-      const res = await fetch(
-        API + '/rest/v1/help_requests?select=' + COLS +
-          '&status=in.(open,claimed,solved)&order=created_at.desc&limit=80',
-        // 已经有新鲜快照时把这次刷新降为低优先级，别抢样式和首屏的带宽
-        { headers: HEADERS, cache: 'no-store', priority: cacheFresh ? 'low' : 'auto' }
+      const tail = '&status=in.(open,claimed,solved)&order=created_at.desc&limit=80';
+      const opt = { headers: HEADERS, cache: 'no-store', priority: cacheFresh ? 'low' : 'auto' };
+      let res = await fetch(
+        API + '/rest/v1/help_requests?select=' + COLS + EXTRA_COLS + tail,
+        opt
       );
+      // 400 基本就是没跑 phase18：工单列还不存在，退回基础字段
+      if (res.status === 400) {
+        res = await fetch(API + '/rest/v1/help_requests?select=' + COLS + tail, opt);
+      }
 
       if (!res.ok) {
         const raw = await res.text();
@@ -849,6 +939,39 @@
       if (!card) return;
       e.preventDefault();
       openDetail(card.dataset.id);
+    });
+
+    // 看板里的卡片跟列表共用一套点击逻辑
+    const board = $('#hrBoard');
+    if (board) {
+      board.addEventListener('click', (e) => {
+        const card = e.target.closest('.hr-card');
+        if (!card) return;
+        openDetail(card.dataset.id);
+      });
+      board.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const card = e.target.closest('.hr-card');
+        if (!card) return;
+        e.preventDefault();
+        openDetail(card.dataset.id);
+      });
+    }
+
+    // 列表 / 看板切换
+    $$('[data-hview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.hview === 'board';
+        if (next === state.board) return;
+        state.board = next;
+        try {
+          const u = new URL(location.href);
+          if (state.board) u.searchParams.set('view', 'board');
+          else u.searchParams.delete('view');
+          history.replaceState(null, '', u.pathname + u.search + u.hash);
+        } catch (err) { /* 忽略 */ }
+        renderList();
+      });
     });
 
     if (!fine || reduce) return;
@@ -1256,6 +1379,66 @@
     }
   };
 
+  /* ---------- 处理时间线 ---------- */
+  const paintTimeline = async (it) => {
+    const box = $('[data-d-log]');
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = '';
+    try {
+      const res = await fetch(
+        API + '/rest/v1/help_events?select=id,kind,note,actor_name,created_at&request_id=eq.'
+          + encodeURIComponent(it.id) + '&order=created_at.asc&limit=40',
+        { headers: HEADERS, cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return;
+      // 请求回来时可能已经翻到另一单了，别把旧记录贴到新标题下
+      if (state.activeId !== it.id) return;
+      box.innerHTML = '<div class="dlog-title">处理记录</div>' + rows.map((r) =>
+        '<div class="dlog-row">' +
+          '<i class="dlog-dot is-' + esc(r.kind) + '" aria-hidden="true"></i>' +
+          '<span class="dlog-note">' + esc(clean(r.note) || '更新') + '</span>' +
+          '<span class="dlog-meta">' + esc(clean(r.actor_name) || '系统') + ' · ' + esc(relTime(r.created_at)) + '</span>' +
+        '</div>').join('');
+      box.hidden = false;
+    } catch (e) { /* 没这张表就当没有记录 */ }
+  };
+
+  /* ---------- 结单评价：只有发起人、只有已解决 ---------- */
+  const paintRate = (it) => {
+    const box = $('[data-d-rate]');
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = '';
+    if (!state.session || it.user_id !== state.session.user.id) return;
+    if (it.status !== 'solved') return;
+    box.hidden = false;
+    if (it.rating) {
+      const n = Math.max(1, Math.min(5, Number(it.rating)));
+      box.innerHTML = '<div class="drate-done"><b>' + '★'.repeat(n) + '☆'.repeat(5 - n) + '</b>' +
+        (clean(it.rating_note) ? '<span>' + esc(clean(it.rating_note)) + '</span>' : '') + '</div>';
+      return;
+    }
+    box.innerHTML = '<div class="drate-title">这单处理得怎么样？</div>' +
+      '<div class="drate-stars">' +
+        [1, 2, 3, 4, 5].map((n) => '<button type="button" data-rate="' + n + '" aria-label="' + n + ' 分">★</button>').join('') +
+      '</div>';
+  };
+
+  const submitRate = async (score) => {
+    const it = state.items.find((r) => r.id === state.activeId);
+    if (!it) return;
+    const st = window.BZAuth ? await window.BZAuth.ready : null;
+    if (!st || !st.session) return;
+    const { error } = await st.client.rpc('help_rate', { p_id: it.id, p_rating: score, p_note: null });
+    if (error) { toast(friendlyError(error.message)); return; }
+    it.rating = score;
+    paintRate(it);
+    toast('谢谢评价');
+  };
+
   const detailActions = (it) => {
     const box = $('[data-d-actions]');
     if (!box) return;
@@ -1328,8 +1511,10 @@
     if (meta) {
       const fallbackName = copy('help_labels.fallback_name', '岛民');
       const rows = [
+        [copy('help_labels.detail_ticket', '工单号'), clean(it.ticket_no) || copy('help_labels.no_fill', '没有填写')],
         [copy('help_labels.detail_author', '发起人'), (clean(it.author_name) || fallbackName) + ' · ' + relTime(it.created_at)],
         [copy('help_labels.detail_status', '状态'), STATUS[it.status] || it.status],
+        [copy('help_labels.detail_priority', '优先级'), PRIORITY[Number(it.priority) || 2] || '普通'],
         [copy('help_labels.detail_location', '位置'), clean(it.location) || copy('help_labels.no_fill', '没有填写')],
         [copy('help_labels.detail_reward', '悬赏'), clean(it.reward) || copy('help_labels.no_reward', '没有悬赏')],
         [copy('help_labels.detail_helper', '认领人'), it.status === 'open' ? copy('help_labels.no_helper', '还没有人认领') : (clean(it.helper_name) || fallbackName)],
@@ -1340,6 +1525,8 @@
     }
 
     paintContact(it);
+    paintRate(it);
+    paintTimeline(it);
     detailActions(it);
 
     const msg = $('[data-d-msg]', modal);
@@ -1451,6 +1638,12 @@
       if (actionBtn && state.activeId) {
         e.preventDefault();
         act(actionBtn.dataset.act, state.activeId);
+        return;
+      }
+      const rateBtn = e.target.closest('[data-rate]');
+      if (rateBtn && state.activeId) {
+        e.preventDefault();
+        submitRate(Number(rateBtn.dataset.rate));
       }
     });
 
