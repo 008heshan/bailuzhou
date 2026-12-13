@@ -39,6 +39,9 @@ import { trackKey } from './track-utils.js';
 
   const POLL_MS = 1500;
   const SEEN_MS = 20000;
+  /* 主持人每 10 秒写一次进度；超过这个时间没动静，就当他走了。
+     留得比较宽，是因为后台标签页的定时器会被浏览器压到一分钟一次。 */
+  const STALE_MS = 90000;
 
   const state = {
     id: null,
@@ -64,8 +67,12 @@ import { trackKey } from './track-utils.js';
   const session = async () => {
     if (!window.BZAuth) return null;
     try {
-      const st = await window.BZAuth.ready;
-      return st && st.session ? st : null;
+      // 登录可能发生在别的标签页、或者本页打开之后：先主动把客户端拉起来，
+      // 否则 ready 那次拿到的还是一份「未登录」的快照，登录了也被当成没登录
+      if (window.BZAuth.ensure) await window.BZAuth.ensure();
+      await window.BZAuth.ready;
+      const live = window.BZAuth.state;
+      return live && live.session ? live : null;
     } catch (e) {
       return null;
     }
@@ -75,20 +82,37 @@ import { trackKey } from './track-utils.js';
 
   /* ---------- 读 ---------- */
 
+  /* 返回：一行 = 正常；null = 房间真的没了；undefined = 这次没读成（网络/权限抖动）
+     以前把「没读成」也当成房间关了，主持人一抖就把自己踢出去。 */
   const fetchRoom = async (id) => {
-    const res = await fetch(
-      API + '/rest/v1/music_rooms?select=*,music_room_members(user_id,name,last_seen)&id=eq.'
-        + encodeURIComponent(id || state.id) + '&limit=1',
-      { headers: HEADERS, cache: 'no-store' }
-    );
-    if (!res.ok) return null;
-    const rows = await res.json();
-    return Array.isArray(rows) ? rows[0] || null : null;
+    let res;
+    try {
+      res = await fetch(
+        API + '/rest/v1/music_rooms?select=*,music_room_members(user_id,name,last_seen)&id=eq.'
+          + encodeURIComponent(id || state.id) + '&limit=1',
+        { headers: HEADERS, cache: 'no-store' }
+      );
+    } catch (e) {
+      return undefined;
+    }
+    if (!res.ok) return undefined;
+    try {
+      const rows = await res.json();
+      return Array.isArray(rows) ? (rows[0] || null) : undefined;
+    } catch (e) {
+      return undefined;
+    }
+  };
+
+  const isStale = (row) => {
+    if (!row) return true;
+    const t = new Date(row.updated_at || row.created_at || 0).getTime();
+    return Date.now() - t > STALE_MS;
   };
 
   const fetchRooms = async () => {
     const res = await fetch(
-      API + '/rest/v1/music_rooms?select=id,name,host_id,host_name,playing,created_at,music_room_members(user_id,name,last_seen)'
+      API + '/rest/v1/music_rooms?select=id,name,host_id,host_name,playing,created_at,updated_at,music_room_members(user_id,name,last_seen)'
         + '&ended_at=is.null&order=created_at.desc&limit=8',
       { headers: HEADERS, cache: 'no-store' }
     );
@@ -211,11 +235,13 @@ import { trackKey } from './track-utils.js';
       els.list.innerHTML = '<p class="mr-empty">房间列表暂时读不出来，过一会儿再刷新试试。</p>';
       return;
     }
-    if (!rows.length) {
+    // 主持人早就走了的房间还挂在库里，别让人点进去被一段旧进度拖着
+    const live = rows.filter((r) => r.id === state.id || !isStale(r));
+    if (!live.length) {
       els.list.innerHTML = '<p class="mr-empty">现在一个人也没在听。你开一个，把链接发给朋友。</p>';
       return;
     }
-    els.list.innerHTML = rows.map((r) => {
+    els.list.innerHTML = live.map((r) => {
       const n = online(r);
       const mine = r.id === state.id;
       return '<div class="mr-row">' +
@@ -249,9 +275,11 @@ import { trackKey } from './track-utils.js';
   const stopTimers = () => {
     clearInterval(state.poll);
     clearInterval(state.seen);
+    clearInterval(state.pushTick);
     clearTimeout(state.push);
     state.poll = 0;
     state.seen = 0;
+    state.pushTick = 0;
     if (state.unsub) { state.unsub(); state.unsub = null; }
   };
 
@@ -259,8 +287,16 @@ import { trackKey } from './track-utils.js';
     clearInterval(state.poll);
     state.poll = setInterval(async () => {
       const row = await fetchRoom();
+      // 这一次没读成：等下一轮，别把自己踢出房间
+      if (row === undefined) return;
       if (!row) {
-        toast('房间已经关了');
+        toast('房间已经结束了');
+        leave(true);
+        return;
+      }
+      // 主持人那边很久没动静：房间是死的，留在这儿只会被一个旧进度拖着走
+      if (!state.host && isStale(row)) {
+        toast('主持人已经离开了，房间散了');
         leave(true);
         return;
       }
@@ -300,7 +336,29 @@ import { trackKey } from './track-utils.js';
       last_seen: new Date().toISOString(),
     });
 
-    const row = await fetchRoom(id);
+    let row = await fetchRoom(id);
+    if (row === undefined) {
+      // 刚 upsert 完就读不到，多半是网络抖了一下，再给一次机会
+      await new Promise((r) => setTimeout(r, 500));
+      row = await fetchRoom(id);
+    }
+    if (row === undefined) {
+      toast('房间状态没读到，再点一次试试');
+      stopTimers();
+      state.id = null;
+      state.host = false;
+      state.row = null;
+      paintBar(null);
+      return;
+    }
+    if (!row) {
+      toast('这个房间已经结束了');
+      leave(true);
+      return;
+    }
+    // 自己的房间自己进：别因为本地状态丢了就把自己降成普通成员，
+    // 否则一边推流一边又被当成听众同步，两首歌互相打架
+    if (st.session && row.host_id === st.session.user.id) state.host = true;
     state.row = row;
     paintBar(row);
     closeModal();
@@ -323,9 +381,15 @@ import { trackKey } from './track-utils.js';
 
   const leave = async (quiet) => {
     const id = state.id;
-    const st = await session();
+    const wasHost = state.host;
+    // 会话偶尔会抖一下；主持人这边再试一次，别留下一个永远结束不了的空房
+    let st = await session();
+    if (id && wasHost && !st) {
+      await new Promise((r) => setTimeout(r, 400));
+      st = await session();
+    }
     if (id && st) {
-      if (state.host) {
+      if (wasHost) {
         // 主持人走了就把房间收掉，别留一个没人推流的空房
         await st.client.from('music_rooms')
           .update({ ended_at: new Date().toISOString(), playing: false })
@@ -370,6 +434,41 @@ import { trackKey } from './track-utils.js';
     if (error) { say('没开成：' + error.message); return; }
     if (els.name) els.name.value = '';
     join(data.id, true);
+  };
+
+  /* ---------- 页面重开时接回自己的房间 ----------
+     主持人刷新、或者从别的页面回到音乐站，房间在库里还活着，本地状态却清零了。
+     以前的表现就是「人不知不觉退出了房间，房间还挂着」。
+     这里分两种：90 秒内还有心跳，就悄悄坐回去；早就凉了，就把它收掉。 */
+  const resumeHost = async () => {
+    if (state.id || !window.BZAuth) return;
+    // 匿名读者不该为了这件事去下载登录 SDK：有登录痕迹才继续
+    const hinted = (() => {
+      try {
+        return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+      } catch (e) {
+        return false;
+      }
+    })();
+    if (!hinted && !window.BZAuth.isLoggedIn()) return;
+    const st = await session();
+    if (!st || !window.BZAuth.isMember || !window.BZAuth.isMember()) return;
+    const { data, error } = await st.client
+      .from('music_rooms')
+      .select('id,updated_at')
+      .eq('host_id', st.session.user.id)
+      .is('ended_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1);
+    if (error || !data || !data.length || state.id) return;
+    const row = data[0];
+    if (!isStale(row)) {
+      join(row.id, true);
+      return;
+    }
+    await st.client.from('music_rooms')
+      .update({ ended_at: new Date().toISOString(), playing: false })
+      .eq('id', row.id);
   };
 
   /* ---------- 绑定 ---------- */
@@ -419,4 +518,11 @@ import { trackKey } from './track-utils.js';
     clearTimeout(toast.t);
     toast.t = setTimeout(() => { el.hidden = true; }, 2200);
   };
+
+  // 从后台切回来时补一次，免得成员把「切了个标签页」当成主持人跑了
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.host) pushState(true);
+  });
+
+  resumeHost();
 })();
