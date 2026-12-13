@@ -24,6 +24,7 @@
     "phase16-covers-votes.sql",
     "phase17-tags-votes-versions.sql",
     "phase18-community-help-music.sql",
+    "phase19-music-rooms-platform.sql",
     "seed-members.sql",
     "seed.sql",
     "copy.sql"

@@ -1,4 +1,5 @@
 import { json, readSession, SESSION_COOKIES } from '../_lib/session.js';
+import { identify, identityOf } from '../_lib/room-auth.js';
 
 export async function onRequestGet({ request, env }) {
   const [netease, qq, kugou] = await Promise.all([
@@ -19,5 +20,7 @@ export async function onRequestGet({ request, env }) {
     platform: 'netease',
     user: accounts.netease,
     accounts,
+    // 一起听认人用这个：谁先登录就认谁，和房间里的 host_key 对得上
+    room: identityOf(await identify(request, env)),
   });
 }
