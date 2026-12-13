@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#08090b">
 <style>html,body{margin:0;background:#07080a;color:#ebe6dc}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%2308090b'/%3E%3Cpath d='M28 66c14 0 22-10 22-22 0 12 8 22 22 22' stroke='%23d8c39a' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/assets/help.css?v=9668af02">
+<link rel="stylesheet" href="/assets/help.css?v=ef7544be">
 <link rel="preconnect" href="https://uunkxpdefnwvdhtfngvt.supabase.co" crossorigin>
-<script src="/assets/backend-config.js?v=9668af02" defer></script>
+<script src="/assets/backend-config.js?v=ef7544be" defer></script>
 <script>document.documentElement.className += ' js';</script>
 <script>
   window.setTimeout(function () {
@@ -106,14 +106,14 @@
       </div>
 
       <div class="hall-bar" data-reveal style="--d:60ms">
-        <div class="hseg" role="tablist" aria-label="按状态筛选">
+        <div class="hseg" role="tablist" aria-label="按状态筛选" data-motion="indicator">
           <button class="is-on" type="button" role="tab" aria-selected="true" data-status="all"><span data-hcopy="help_labels.status_all">全部</span></button>
           <button type="button" role="tab" aria-selected="false" data-status="open"><span data-hcopy="help_labels.status_open">等待认领</span><i data-status-count="open"></i></button>
           <button type="button" role="tab" aria-selected="false" data-status="claimed"><span data-hcopy="help_labels.status_claimed">处理中</span><i data-status-count="claimed"></i></button>
           <button type="button" role="tab" aria-selected="false" data-status="solved"><span data-hcopy="help_labels.status_solved">已解决</span></button>
         </div>
         <div class="hall-filter-right">
-          <div class="hcats" aria-label="按类型筛选">
+          <div class="hcats" aria-label="按类型筛选" data-motion="indicator">
             <button class="is-on" type="button" data-cat="all" data-hcopy="help_labels.cat_all">不限</button>
             <button type="button" data-cat="build" data-hcopy="help_labels.cat_build">建筑</button>
             <button type="button" data-cat="tech" data-hcopy="help_labels.cat_tech">生电</button>
@@ -121,7 +121,7 @@
             <button type="button" data-cat="supply" data-hcopy="help_labels.cat_supply">备货</button>
             <button type="button" data-cat="other" data-hcopy="help_labels.cat_other">其他</button>
           </div>
-          <div class="hall-view" role="group" aria-label="展示方式">
+          <div class="hall-view" role="group" aria-label="展示方式" data-motion="indicator">
             <button class="is-on" type="button" data-hview="list">列表</button>
             <button type="button" data-hview="board">看板</button>
           </div>
@@ -214,7 +214,7 @@
 
       <div class="hf">
         <span data-hcopy="help_hall.label_category">类型</span>
-        <div class="hpick" data-pick="category" role="group" aria-label="求助类型">
+        <div class="hpick" data-pick="category" role="group" aria-label="求助类型" data-motion="indicator">
           <button type="button" class="is-on" data-value="build" data-hcopy="help_labels.cat_build">建筑</button>
           <button type="button" data-value="tech" data-hcopy="help_labels.cat_tech">生电</button>
           <button type="button" data-value="mod" data-hcopy="help_labels.cat_mod">模组</button>
@@ -226,7 +226,7 @@
       <div class="hf-row">
         <div class="hf">
           <span data-hcopy="help_hall.label_urgency">紧急程度</span>
-          <div class="hpick" data-pick="urgency" role="group" aria-label="紧急程度">
+          <div class="hpick" data-pick="urgency" role="group" aria-label="紧急程度" data-motion="indicator">
             <button type="button" data-value="low" data-hcopy="help_labels.urg_low">不急</button>
             <button type="button" class="is-on" data-value="normal" data-hcopy="help_labels.urg_normal">正常</button>
             <button type="button" data-value="high" data-hcopy="help_labels.urg_high">急</button>
@@ -291,8 +291,9 @@
 
 <div class="htoast" id="hToast" role="status" aria-live="polite" hidden></div>
 
-<script src="/assets/auth.js?v=9668af02" defer></script>
-<script src="/assets/help-copy.js?v=9668af02" defer></script>
-<script src="/assets/help.js?v=9668af02" defer></script>
+<script src="/assets/auth.js?v=ef7544be" defer></script>
+<script src="/assets/motion.js?v=ef7544be" defer></script>
+<script src="/assets/help-copy.js?v=ef7544be" defer></script>
+<script src="/assets/help.js?v=ef7544be" defer></script>
 </body>
 </html>

@@ -47,6 +47,10 @@ const withSkipLink = (html) => {
       next = next.replace(/<div class="page-head/, '<div id="main" tabindex="-1" class="page-head');
     }
   }
+  // 小动效库：所有主站页面都带上，组件加 data-motion 就有统一动效
+  if (!next.includes('assets/motion.js')) {
+    next = next.replace('</body>', '<script src="/assets/motion.js?v=ed71f064" defer></script>\n</body>');
+  }
   return next;
 };
 
