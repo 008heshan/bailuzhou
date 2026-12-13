@@ -15,7 +15,7 @@
 import { json } from '../_lib/session.js';
 import { allowRequest, rateLimited } from '../_lib/ratelimit.js';
 import {
-  identify, identityOf, rest, shapeRoom, enc, ROOM_SELECT,
+  identify, identityOf, rest, shapeRoom, enc, touchMember, ROOM_SELECT,
 } from '../_lib/room-auth.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,22 +42,6 @@ const dropMember = async (env, id, key) => rest(
   { method: 'DELETE', headers: { Prefer: 'return=minimal' } }
 );
 
-const upsertMember = async (env, id, me) => rest(
-  env,
-  'music_room_members?on_conflict=room_id,member_key',
-  {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{
-      room_id: id,
-      member_key: me.key,
-      name: me.nickname,
-      avatar: me.avatar,
-      last_seen: new Date().toISOString(),
-    }]),
-  }
-);
-
 export async function onRequestGet({ request, env, params }) {
   if (!(await allowRequest(request, env, { bucket: 'music-room-poll', limit: 240, windowMs: 60 * 1000 }))) {
     return rateLimited(10);
@@ -67,7 +51,7 @@ export async function onRequestGet({ request, env, params }) {
 
   const me = await identify(request, env);
   if (me && new URL(request.url).searchParams.get('beat') === '1') {
-    await upsertMember(env, id, me);
+    await touchMember(env, id, me);
   }
 
   const row = await readRoom(env, id);
@@ -101,7 +85,7 @@ export async function onRequestPost({ request, env, params }) {
   const isHost = row.host_key === me.key;
 
   if (action === 'join' || action === 'beat') {
-    await upsertMember(env, id, me);
+    await touchMember(env, id, me);
   } else if (action === 'state') {
     if (!isHost) return json({ error: 'not_host' }, 403);
     const track = body.track && typeof body.track === 'object' ? body.track : null;

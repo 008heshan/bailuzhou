@@ -114,3 +114,40 @@ export const shapeRoom = (row, me) => {
 
 export const ROOM_SELECT = 'select=id,name,host_key,host_name,host_avatar,track,playing,position_ms,created_at,updated_at,ended_at,'
   + 'music_room_members(member_key,name,avatar,last_seen)';
+
+/* 成员登记：先改、改不到再插。
+   不用 upsert(on_conflict)，那样必须依赖 (room_id, member_key) 上的唯一索引，
+   迁移没跑全时会静默失败。 */
+export const touchMember = async (env, roomId, me) => {
+  const now = new Date().toISOString();
+  const filter = 'music_room_members?room_id=eq.' + enc(roomId) + '&member_key=eq.' + enc(me.key);
+
+  const patch = await rest(env, filter + '&select=room_id', {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ name: me.nickname, avatar: me.avatar, last_seen: now }),
+  });
+  if (patch.ok && Array.isArray(patch.data) && patch.data.length) return true;
+
+  const ins = await rest(env, 'music_room_members', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      room_id: roomId,
+      member_key: me.key,
+      name: me.nickname,
+      avatar: me.avatar,
+      last_seen: now,
+    }),
+  });
+  if (ins.ok) return true;
+
+  // 并发时可能刚好被别人插进去了，再补一次更新
+  console.error('room member insert failed', ins.status, JSON.stringify(ins.data));
+  const again = await rest(env, filter, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ last_seen: now }),
+  });
+  return again.ok;
+};

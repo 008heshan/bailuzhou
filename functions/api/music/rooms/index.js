@@ -10,7 +10,7 @@
 import { json } from '../_lib/session.js';
 import { allowRequest, rateLimited } from '../_lib/ratelimit.js';
 import {
-  identify, identityOf, rest, shapeRoom, isStale, enc, ROOM_SELECT,
+  identify, identityOf, rest, shapeRoom, isStale, enc, touchMember, ROOM_SELECT,
 } from '../_lib/room-auth.js';
 
 const clamp = (v) => Math.max(0, Math.min(24 * 60 * 60 * 1000, Math.round(Number(v) || 0)));
@@ -80,17 +80,7 @@ export async function onRequestPost({ request, env }) {
   if (!row) return json({ error: 'upstream' }, 502);
 
   // 开房的人自动进成员表，人数从 1 起
-  await rest(env, 'music_room_members?on_conflict=room_id,member_key', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{
-      room_id: row.id,
-      member_key: me.key,
-      name: me.nickname,
-      avatar: me.avatar,
-      last_seen: new Date().toISOString(),
-    }]),
-  });
+  await touchMember(env, row.id, me);
 
   const full = await rest(env, 'music_rooms?' + ROOM_SELECT + '&id=eq.' + enc(row.id) + '&limit=1');
   const fresh = full.ok && Array.isArray(full.data) ? full.data[0] : row;
