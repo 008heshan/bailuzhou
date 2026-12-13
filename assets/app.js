@@ -43,6 +43,19 @@
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  /* ---------- 首页：站标那一笔 ----------
+     整站只留一个“有戏”的动作：打开首页时，把白鹭那道弧线画出来。
+     一次会话只画一次，其余页面完全静态。 */
+  (() => {
+    if (location.pathname !== '/main/') return;
+    try {
+      if (sessionStorage.getItem('bz:mark')) return;
+      sessionStorage.setItem('bz:mark', '1');
+    } catch (e) { return; }
+    const mark = document.querySelector('.nav .mark');
+    if (mark) mark.classList.add('is-drawing');
+  })();
+
   /* ---------- 时段环境光：只改背景，不动文字 ---------- */
   (() => {
     const h = new Date().getHours();
@@ -60,7 +73,6 @@
     document.documentElement.classList.add('cms-ready');
     document.dispatchEvent(new CustomEvent('bz:ready'));
   }, 4000);
-
   /* ---------- Minecraft 皮肤头像 ----------
      写了正版 ID 就拿皮肤正脸当头像；两个源轮着试，
      都取不到再把头像换回那个字。静态卡片用 data-mc="ID" 标记。 */
@@ -251,11 +263,19 @@
   const nav = document.getElementById('nav');
   if (nav) {
     let ticking = false;
+    let stuck = false;
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
-        nav.classList.toggle('is-stuck', window.scrollY > 20);
+        const y = window.scrollY;
+        // 两档阈值：往下过 24px 才起玻璃，回到 8px 以下才收，
+        // 免得在临界点上抖一下就闪一次
+        const next = y > (stuck ? 8 : 24);
+        if (next !== stuck) {
+          stuck = next;
+          nav.classList.toggle('is-stuck', stuck);
+        }
         ticking = false;
       });
     };
@@ -303,7 +323,37 @@
     const links = Array.from(navLinks.children)
       .filter((el) => el.tagName === 'A' && !el.classList.contains('nav-cta'));
     // 首页、加入、账号这几页没有对应的导航项：别把胶囊停在第一个链接上
-    const current = navLinks.querySelector('a.is-current');
+    // 详情页也一样——按路径归到所属栏目，胶囊才有地方停
+    const NAV_SECTION = [
+      ['/main/about/', ['/main/about/']],
+      ['/main/history/', ['/main/history/']],
+      ['/main/members/', ['/main/members/', '/main/islander/']],
+      ['/main/works/', ['/main/works/', '/main/work/']],
+      ['/main/community/', ['/main/community/', '/main/p/']],
+    ];
+    const here = location.pathname.replace(/\/+$/, '') + '/';
+    let current = navLinks.querySelector('a.is-current');
+    if (!current) {
+      for (let i = 0; i < NAV_SECTION.length; i += 1) {
+        const href = NAV_SECTION[i][0];
+        const hit = NAV_SECTION[i][1].some((p) => here.indexOf(p) === 0);
+        if (!hit) continue;
+        current = navLinks.querySelector('a[href="' + href + '"]');
+        if (current) {
+          current.classList.add('is-current');
+          current.setAttribute('aria-current', 'page');
+        }
+        break;
+      }
+    }
+    // 副站 / 投影 / 机器坐标都在「更多」里：高亮按钮本身
+    if (!current && /^\/main\/(projection|machines)\//.test(location.pathname)) {
+      const moreBtn = navLinks.querySelector('.nav-more-btn');
+      if (moreBtn) {
+        moreBtn.classList.add('is-current');
+        moreBtn.setAttribute('aria-current', 'page');
+      }
+    }
     const cs = getComputedStyle(navLinks);
     const bx = parseFloat(cs.borderLeftWidth) || 0;
     const by = parseFloat(cs.borderTopWidth) || 0;
@@ -325,16 +375,15 @@
 
     place(current, false);
 
-    // 点击先滑过去，滑完再跳页
+    // 点了就走：不再为等胶囊滑完而硬拖 320ms。
+    // 跨页那一下由 View Transition 接管（nav-pill 已经挂了 view-transition-name）。
     links.forEach((a) => {
       a.addEventListener('click', (e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const href = a.getAttribute('href');
         if (!href || href.charAt(0) === '#') return;
         if (a === current) { e.preventDefault(); return; }
-        e.preventDefault();
         place(a, true);
-        window.setTimeout(() => { location.href = href; }, reduce ? 0 : 320);
       });
     });
 
@@ -359,6 +408,8 @@
       moreBtn.setAttribute('aria-expanded', String(open));
       if (open) {
         moreMenu.hidden = false;
+        // 菜单一开就预热里面的站内页：点下去少等一次往返
+        moreMenu.querySelectorAll('a[href^="/"]').forEach((a) => prefetch(a.getAttribute('href')));
         return;
       }
       moreTimer = window.setTimeout(() => {

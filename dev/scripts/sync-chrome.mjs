@@ -28,7 +28,27 @@ const sectionOf = (rel) => {
 };
 
 const fill = (tpl, current) => tpl.replace(/\{\{CUR_([A-Z]+)\}\}/g, (m, name) =>
-  name.toLowerCase() === current ? ' class="is-current"' : '');
+  name.toLowerCase() === current ? ' class="is-current" aria-current="page"' : '');
+
+// 主站没有「跳到正文」，键盘用户得一路 Tab 过导航。
+// 统一在最前面插一条，目标挂到正文容器上。
+const SKIP_LINK = '<a class="skip-link" href="#main">跳到正文</a>';
+
+const withSkipLink = (html) => {
+  let next = html;
+  if (!next.includes('class="skip-link"')) {
+    next = next.replace(/<body([^>]*)>/, (m, attrs) => `<body${attrs}>\n${SKIP_LINK}`);
+  }
+  if (!/id="main"/.test(next)) {
+    if (/<main[\s>]/.test(next)) {
+      next = next.replace(/<main(\s|>)/, '<main id="main" tabindex="-1"$1');
+    } else {
+      // 少数页面没有 <main>，就落到标题区
+      next = next.replace(/<div class="page-head/, '<div id="main" tabindex="-1" class="page-head');
+    }
+  }
+  return next;
+};
 
 const htmls = [];
 const walk = (dir) => {
@@ -56,6 +76,7 @@ for (const file of htmls) {
   if (next.includes('<footer class="footer">')) {
     next = next.replace(/<footer class="footer">[\s\S]*?<\/footer>/, footTpl);
   }
+  next = withSkipLink(next);
   touched += 1;
   if (next !== src) {
     writeFileSync(file, next);

@@ -19,13 +19,13 @@
 <style>html,body{margin:0;background:#070a10;color:#ece7dc}</style>
 <link rel="canonical" href="https://bailuzhou.top/music/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23070a10'/%3E%3Ccircle cx='50' cy='50' r='22' fill='none' stroke='%23d8b26b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23d8b26b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/music/music.css?v=0d2aa6ec">
+<link rel="stylesheet" href="/music/music.css?v=9668af02">
 <link rel="prefetch" href="/music/qrcode.min.js">
 <link rel="preconnect" href="https://y.gtimg.cn" crossorigin>
 <link rel="preconnect" href="https://isure.stream.qqmusic.qq.com" crossorigin>
 <link rel="dns-prefetch" href="https://c.y.qq.com">
 <link rel="dns-prefetch" href="https://u.y.qq.com">
-<script src="/assets/backend-config.js?v=0d2aa6ec" defer></script>
+<script src="/assets/backend-config.js?v=9668af02" defer></script>
 </head>
 <body class="music-page">
 
@@ -382,7 +382,7 @@
     <p class="mr-lede">建个房间，你放什么，进来的人就听什么。</p>
     <div class="mr-create">
       <input id="mrName" type="text" maxlength="24" placeholder="房间名，例如「夜航」">
-      <button id="mrCreate" type="button">开一个房间</button>
+      <button id="mrCreate" type="button" class="btn btn--primary btn--sm btn--rect">开一个房间</button>
     </div>
     <p class="mr-msg" id="mrMsg" hidden></p>
     <div class="mr-list" id="mrList"></div>
@@ -396,6 +396,7 @@
     <span id="mrBarMeta">—</span>
   </div>
   <span class="mr-bar-track" id="mrBarTrack">还没开始放</span>
+  <div class="mr-stack" id="mrStack" aria-hidden="true"></div>
   <button class="mr-bar-btn" id="mrBarPlay" type="button">暂停</button>
   <button class="mr-bar-btn is-quiet" id="mrBarLeave" type="button">离开</button>
 </div>
@@ -544,9 +545,9 @@
   </div>
 </div>
 
-<script src="/assets/auth.js?v=0d2aa6ec" defer></script>
-<script type="module" src="/music/music.js?v=0d2aa6ec"></script>
-<script type="module" src="/music/room.js?v=0d2aa6ec"></script>
-<script type="module" src="/music/shell.js?v=0d2aa6ec"></script>
+<script src="/assets/auth.js?v=9668af02" defer></script>
+<script type="module" src="/music/music.js?v=9668af02"></script>
+<script type="module" src="/music/room.js?v=9668af02"></script>
+<script type="module" src="/music/shell.js?v=9668af02"></script>
 </body>
 </html>

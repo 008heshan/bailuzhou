@@ -733,7 +733,8 @@
     }
     return `<div class="feed-blank" data-reveal>
       <b>还没有人发过动态</b>
-      <p>第一条就等你。点右上角的「＋ 发布」，审核过了就会出现在这里。</p>
+      <p>第一条就等你。审核过了就会出现在这里。</p>
+      <button class="btn btn-ghost" type="button" data-publish>写第一条 →</button>
     </div>`;
   };
 
@@ -831,6 +832,7 @@
         touched = swap(treeList, list.length ? list.map(postCard).join('') : `<div class="feed-blank" data-reveal>
           <b>树洞里还没有声音</b>
           <p>不用署名，说一句就走。第一句等你说。</p>
+          <button class="btn btn-ghost" type="button" data-publish="treehole">＋ 写一句</button>
         </div>`) || touched;
       }
       reveal(treeList);
@@ -1091,6 +1093,7 @@
             return `<a class="rail-row" href="${postHref(r)}"><span class="rr-t">${esc(r.title || '（无标题）')}</span><span>${esc(ago(r.created_at))}</span></a>`;
           }
           const tag = r.status === 'draft' ? '草稿' : r.status === 'scheduled' ? '定时' : '待审';
+          const badge = r.status === 'draft' ? 'is-draft' : r.status === 'scheduled' ? 'is-scheduled' : 'is-pending';
           let sub = '';
           if (r.status === 'scheduled' && r.publish_at) {
             const d = new Date(r.publish_at);
@@ -1101,7 +1104,7 @@
           }
           return `<div class="rail-row is-draft">
             <span class="rr-t">${esc(r.title || '（无标题）')}</span>
-            <em>${tag}</em>
+            <span class="badge ${badge}"><i></i>${tag}</span>
             ${sub ? `<span class="rr-sub">${esc(sub)}</span>` : ''}
             <span class="rr-acts">
               ${r.status === 'draft' ? `<button type="button" data-post-send="${esc(r.id)}">发布</button>` : ''}
@@ -1449,6 +1452,39 @@
     const m = $('#pmMsg');
     if (m) m.hidden = true;
   };
+
+  /* 哪一格错了就在哪一格标出来，不再只往弹窗底部塞一行 */
+  const setPmError = (name, text) => {
+    const field = document.querySelector('#publishForm [name="' + name + '"]');
+    if (!field) return;
+    const wrap = field.closest('.pm-field');
+    if (!wrap) return;
+    wrap.classList.toggle('is-invalid', !!text);
+    if (text) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    let err = wrap.querySelector('.pm-hint.is-error');
+    if (!text) {
+      if (err) { err.textContent = ''; err.hidden = true; }
+      return;
+    }
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'pm-hint is-error';
+      wrap.appendChild(err);
+    }
+    err.textContent = text;
+    err.hidden = false;
+  };
+
+  const clearPmErrors = () => {
+    document.querySelectorAll('#publishForm .pm-field.is-invalid').forEach((wrap) => {
+      wrap.classList.remove('is-invalid');
+      const err = wrap.querySelector('.pm-hint.is-error');
+      if (err) { err.textContent = ''; err.hidden = true; }
+      const input = wrap.querySelector('input, textarea');
+      if (input) input.removeAttribute('aria-invalid');
+    });
+  };
   const closePublish = () => {
     const modal = $('#publishModal');
     if (modal) modal.hidden = true;
@@ -1459,6 +1495,7 @@
     const modal = $('#publishModal');
     if (!modal) return;
     hidePm();
+    clearPmErrors();
 
     if (!window.BZAuth) { location.href = '/main/account/?next=/main/community/'; return; }
     const st = await window.BZAuth.ready;
@@ -1651,6 +1688,9 @@
 
   document.addEventListener('input', (e) => {
     if (e.target.matches('#publishForm textarea[name="body"]')) updatePmPreview();
+    // 改了哪一格就把那一格的红字收掉，别一直挂着
+    const named = e.target.closest('#publishForm [name]');
+    if (named) setPmError(named.name, '');
   });
 
   /* ---------- 互链：粘贴站内链接，认出对象并把标题取回来 ---------- */
@@ -1722,8 +1762,8 @@
       const body = form.elements.body.value.trim();
       const cover = form.elements.cover_url.value.trim();
       const linkRaw = (form.elements.link_url && form.elements.link_url.value || '').trim();
-      if (!title) { sayPm('标题不能空着。', false); form.elements.title.focus(); return; }
-      if (!body && pmWhen !== 'draft') { sayPm('正文不能空着。', false); form.elements.body.focus(); return; }
+      if (!title) { setPmError('title', '标题不能空着。'); form.elements.title.focus(); return; }
+      if (!body && pmWhen !== 'draft') { setPmError('body', '正文不能空着。'); form.elements.body.focus(); return; }
 
       // 发布时机：立即 → 进审核；草稿 → 只有自己看得见；定时 → 存着，到点翻牌
       let status = 'pending';
@@ -1733,8 +1773,8 @@
       } else if (pmWhen === 'schedule') {
         const at = $('#pmWhenAt');
         const d = at && at.value ? new Date(at.value) : null;
-        if (!d || Number.isNaN(d.getTime())) { sayPm('先选一个发布时间。', false); return; }
-        if (d.getTime() < Date.now() + 60000) { sayPm('定时发布至少要比现在晚一分钟。', false); return; }
+        if (!d || Number.isNaN(d.getTime())) { setPmError('publish_at', '先选一个发布时间。'); return; }
+        if (d.getTime() < Date.now() + 60000) { setPmError('publish_at', '定时发布至少要比现在晚一分钟。'); return; }
         status = 'scheduled';
         publishAt = d.toISOString();
       }
@@ -1743,14 +1783,13 @@
       let link = pmLink;
       if (!link && linkRaw) {
         const found = parseLink(linkRaw);
-        if (!found) { sayPm('那个关联链接认不出来，换一个或者清空。', false); return; }
+        if (!found) { setPmError('link_url', '这个链接认不出来，换一个或者清空。'); return; }
         link = { kind: found.kind, ref: found.ref, title: await linkTitle(found) };
       }
 
       const btn = $('#pmSubmit');
-      const oldLabel = btn.textContent;
       btn.disabled = true;
-      btn.textContent = '提交中…';
+      btn.classList.add('is-busy');
 
       const payload = {
         title,
@@ -1784,7 +1823,7 @@
       }
 
       btn.disabled = false;
-      btn.textContent = oldLabel;
+      btn.classList.remove('is-busy');
 
       if (res.error) {
         sayPm('没提交成功：' + res.error.message, false);

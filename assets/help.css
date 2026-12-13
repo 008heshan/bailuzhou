@@ -3822,3 +3822,163 @@ body.is-hidden .hero-scroll i { animation-play-state: paused; }
   .hr-board { grid-template-columns: 1fr; }
   .hall-view { margin-bottom: 8px; }
 }
+
+/* ============================================================
+   玻璃遮罩：整站背景（深色版）
+   深蓝黑打底，左上一点冷光、右下一点暖光，像一层烟熏玻璃
+   ============================================================ */
+html {
+  background-color: #07080a;
+  background-image:
+    radial-gradient(42vw 42vw at 10% -4%, rgba(62, 92, 128, 0.42), rgba(62, 92, 128, 0) 66%),
+    radial-gradient(44vw 44vw at 92% 102%, rgba(120, 66, 84, 0.34), rgba(120, 66, 84, 0) 68%),
+    radial-gradient(120% 90% at 18% -8%, #141d29 0%, rgba(20, 29, 41, 0) 58%),
+    linear-gradient(180deg, #0a0e14 0%, #07080a 48%, #0c0a0e 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+body { background: transparent; }
+
+/* ============================================================
+   背景改版：去色带 + 磨砂（深色版）
+   暗色渐变最容易出色带，这里垫一层颗粒用 overlay 混进去，
+   再压一层很淡的白雾，看起来像烟熏磨砂玻璃
+   ============================================================ */
+html {
+  background-color: #07080a;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E"),
+    radial-gradient(70vw 50vw at 50% -16%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(42vw 42vw at 10% -4%, rgba(62, 92, 128, 0.44), rgba(62, 92, 128, 0) 66%),
+    radial-gradient(44vw 44vw at 92% 102%, rgba(120, 66, 84, 0.36), rgba(120, 66, 84, 0) 68%),
+    radial-gradient(120% 90% at 18% -8%, #141d29 0%, rgba(20, 29, 41, 0) 58%),
+    linear-gradient(180deg, #0a0e14 0%, #07080a 48%, #0c0a0e 100%);
+  background-blend-mode: overlay, normal, normal, normal, normal, normal;
+  background-size: 160px 160px, auto, auto, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+
+/* ============================================================
+   分类标签与状态徽标的区分 + 字段级错误
+   ============================================================ */
+
+/* 分类是“标签”：去掉边框，弱化成 #建筑 这种注脚 */
+.hr-cat {
+  border: 0;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+.hr-cat::before { content: '#'; opacity: 0.6; margin-right: 1px; }
+
+/* 状态是“徽标”：点更大一点，底色更实，扫一眼先看到它 */
+.hr-status { font-weight: 500; }
+.hr-status i { width: 5px; height: 5px; }
+.hr-status.is-open { background: rgba(201, 166, 107, 0.14); }
+
+/* 字段级错误 */
+.hf.is-invalid input,
+.hf.is-invalid textarea {
+  border-color: #c4715f;
+  background: rgba(196, 113, 95, 0.06);
+}
+.hf-err {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #d08a79;
+}
+
+/* 按钮体系（深色副站）：同样的类名，换成求助站的金色主题 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 12px 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ivory-2);
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.btn--primary {
+  background: linear-gradient(135deg, #ddc18b, #b58f52);
+  color: var(--gold-ink);
+  border-color: rgba(226, 199, 149, 0.5);
+  box-shadow: 0 14px 40px -20px rgba(201, 166, 107, 0.7);
+}
+.btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 46px -18px rgba(201, 166, 107, 0.8);
+  filter: brightness(1.04);
+}
+.btn--secondary { background: rgba(235, 230, 220, 0.08); color: var(--ivory); }
+.btn--outline {
+  border-color: var(--line-2);
+  color: var(--ivory-2);
+  background: rgba(235, 230, 220, 0.02);
+}
+.btn--outline:hover { border-color: var(--line-gold); color: var(--gold-2); transform: translateY(-1px); }
+.btn--ghost { color: var(--muted); padding-inline: 16px; }
+.btn--ghost:hover { color: var(--ivory); }
+.btn--danger { background: #a5503f; color: #fff; }
+.btn--sm { min-height: 32px; padding: 0 14px; font-size: 12px; gap: 6px; letter-spacing: 0.03em; }
+.btn--lg { min-height: 50px; padding: 0 30px; font-size: 14px; }
+.btn--icon { width: 44px; padding: 0; flex: none; }
+.btn:disabled,
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn.is-busy { pointer-events: none; }
+.btn.is-busy::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+  border-top-color: transparent;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* 第一刀：主按钮不再上浮、不再发光，只留底色变化 */
+.btn--primary:hover { transform: none; filter: none; }
+.btn--outline:hover { transform: none; }
+
+/* 第二刀：卡片不再上浮，只换颜色和描边 */
+.btn--outline:hover { transform: none; }
+.hr-card:hover { transform: none; }
+
+/* ============================================================
+   入场：与主站统一，8px + 柔焦，380ms
+   ============================================================ */
+:root {
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 380ms;
+}
+
+@keyframes reveal-rise {
+  from { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.js [data-reveal] { opacity: 0; transform: none; }
+.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+  animation: reveal-rise var(--dur-slow) var(--ease) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] { opacity: 1; }
+  .js [data-reveal].is-in { animation: none; }
+}

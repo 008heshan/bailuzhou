@@ -70,12 +70,12 @@
   --dur-slow: 700ms;
 
   /* 时段环境光：只影响页面顶部的两团背景光 */
-  --amb-a: rgba(61, 76, 138, 0.13);
-  --amb-b: rgba(31, 111, 107, 0.11);
+  --amb-a: rgba(61, 76, 138, 0.18);
+  --amb-b: rgba(31, 111, 107, 0.14);
 }
 
 html[data-daypart="dawn"] { --amb-a: rgba(92, 124, 172, 0.2); --amb-b: rgba(202, 140, 130, 0.14); }
-html[data-daypart="day"] { --amb-a: rgba(61, 76, 138, 0.13); --amb-b: rgba(31, 111, 107, 0.11); }
+html[data-daypart="day"] { --amb-a: rgba(61, 76, 138, 0.18); --amb-b: rgba(31, 111, 107, 0.14); }
 html[data-daypart="dusk"] { --amb-a: rgba(190, 112, 70, 0.2); --amb-b: rgba(61, 76, 138, 0.15); }
 html[data-daypart="night"] { --amb-a: rgba(56, 70, 136, 0.26); --amb-b: rgba(31, 111, 107, 0.19); }
 
@@ -113,19 +113,14 @@ body::before {
 body::after {
   content: "";
   position: fixed;
-  inset: 0 0 auto 0;
-  height: 72vh;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
+  /* 两团光钉死在屏幕上：左上冷光跟着时段换色，右下固定一抹暖光。
+     不要加动画——一动就变成“会飘的光斑”，看着不踏实。 */
   background:
-    radial-gradient(980px 560px at 12% -18%, var(--amb-a), transparent 66%),
-    radial-gradient(860px 500px at 92% -10%, var(--amb-b), transparent 66%);
-  transform-origin: 50% 0;
-  animation: amb-drift 26s ease-in-out infinite alternate;
-}
-@keyframes amb-drift {
-  from { transform: translate3d(-1.4%, 0, 0) scale(1.03); }
-  to { transform: translate3d(1.4%, 0, 0) scale(1.09); }
+    radial-gradient(58vw 48vw at 12% 6%, var(--amb-a), transparent 68%),
+    radial-gradient(54vw 46vw at 88% 94%, rgba(226, 140, 170, 0.15), transparent 70%);
 }
 html.is-tab-hidden body::after { animation-play-state: paused; }
 
@@ -243,7 +238,6 @@ img { display: block; max-width: 100%; }
 }
 .nav-links a:hover { color: var(--ink); background: rgba(17, 20, 24, 0.04); }
 .nav-links a { z-index: 1; }
-.nav-links a:hover { background: transparent; }
 .nav-links a.is-current {
   color: var(--ink);
   background: transparent;
@@ -5347,7 +5341,7 @@ body.is-pm-open { overflow: hidden; }
 }
 
 /* ============================================================
-   25 机器投影
+   25 投影站
    全幅 3D 预览：顶部细栏、8px 边距、原版方块材质。
    ============================================================ */
 body.projection-page {
@@ -8241,3 +8235,393 @@ body.projection-page .proj-drop em {
   .proj-more-item { min-height: 42px; font-size: 13px; }
   .proj-more-backdrop:not([hidden]) { display: block; }
 }
+
+
+/* ============================================================
+   玻璃遮罩：整站背景
+   每个页面都铺一层晨雾玻璃——淡蓝在上、近白在中间、淡粉在下，
+   两团柔光当反光。内容仍是清晰的，只是背景换成了这层玻璃。
+   ============================================================ */
+html {
+  background-color: #f3f6fa;
+  background-image:
+    radial-gradient(42vw 42vw at 8% 2%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 68%),
+    radial-gradient(46vw 46vw at 94% 98%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(120% 92% at 16% -10%, #d8e8fb 0%, rgba(216, 232, 251, 0) 56%),
+    radial-gradient(112% 86% at 88% 108%, #fadfe9 0%, rgba(250, 223, 233, 0) 58%),
+    linear-gradient(180deg, #ebf3fc 0%, #f8fafc 44%, #fdf3f7 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+body { background: transparent; }
+
+/* 弹层、抽屉这类“浮在玻璃上”的东西，补一点冷调阴影，层次才立得住 */
+.publish-modal .pm-card,
+.nav-drawer,
+.nav-more-menu {
+  box-shadow: 0 30px 80px -34px rgba(28, 52, 84, 0.42);
+}
+
+/* ============================================================
+   背景改版：去色带 + 磨砂
+   1) 颗粒层垫在最底下，用 soft-light 和渐变混在一起，
+      渐变过渡被颗粒打散，不会再出现一条条色带
+   2) 顶部加一层牛奶白，中间压一点雾，像隔着磨砂玻璃
+   3) 所有层都 fixed，滚动时背景不动，颗粒也不跟着抖
+   ============================================================ */
+html {
+  background-color: #eef3f9;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.62'/%3E%3C/svg%3E"),
+    radial-gradient(64vw 52vw at 50% -14%, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(42vw 42vw at 8% 2%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 68%),
+    radial-gradient(46vw 46vw at 94% 98%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(120% 92% at 16% -10%, #dcebfa 0%, rgba(220, 235, 250, 0) 56%),
+    radial-gradient(112% 86% at 88% 108%, #f8e2ea 0%, rgba(248, 226, 234, 0) 58%),
+    linear-gradient(180deg, #e9f1fa 0%, #f7fafc 42%, #fbf1f5 100%);
+  background-blend-mode: soft-light, normal, normal, normal, normal, normal, normal;
+  background-size: 160px 160px, auto, auto, auto, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+
+/* 磨砂颗粒在内容上再补一点点，白底才有“砂面”而不是塑料面 */
+body::before {
+  opacity: 0.045;
+  background-size: 150px 150px;
+}
+
+/* ============================================================
+   顶部栏：这一轮的几处优化
+   ============================================================ */
+
+/* 跳到正文：平时藏在视口外，键盘第一下 Tab 才出现 */
+.skip-link {
+  position: fixed;
+  left: 14px;
+  top: 12px;
+  z-index: 120;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  transform: translateY(-180%);
+  transition: transform 0.18s ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* 首屏导航不再裸压渐变：给一条极淡的白色渐隐，玻璃感从第一屏就成立 */
+.nav { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0)); }
+.nav.is-stuck { background-image: none; }
+
+/* 滚下去以后外层已经糊了，胶囊不必再叠一层 backdrop-filter */
+.nav.is-stuck .nav-links {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 「更多」菜单里的分组标题 */
+.nav-more-label {
+  padding: 9px 10px 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+}
+.nav-more-label:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.nav-more-menu b i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--faint);
+}
+
+/* 停在「更多」里的页面（投影 / 机器坐标）时，按钮本身算当前项 */
+.nav-more-btn.is-current {
+  color: var(--ink);
+  background: rgba(17, 20, 24, 0.06);
+}
+
+/* ============================================================
+   状态徽标 / 分类标签 / 头像叠放
+   徽标 = 现在是什么状态（带小圆点），标签 = 属于什么类（不带点）
+   ============================================================ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.badge i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.badge.is-draft { color: var(--muted); background: rgba(17, 20, 24, 0.05); border-color: var(--line); }
+.badge.is-scheduled { color: #7c6a3e; background: rgba(160, 132, 70, 0.09); border-color: rgba(160, 132, 70, 0.24); }
+.badge.is-pending { color: #8a6a2f; background: rgba(176, 133, 58, 0.1); border-color: rgba(176, 133, 58, 0.24); }
+.badge.is-live { color: var(--teal); background: rgba(31, 111, 107, 0.07); border-color: rgba(31, 111, 107, 0.22); }
+
+/* 表单字段级错误：哪一格错了，哪一格变红 */
+.pm-field.is-invalid input,
+.pm-field.is-invalid textarea,
+.pm-field.is-invalid input[type="datetime-local"] {
+  border-color: #c4584c;
+  background: #fff8f7;
+}
+.pm-hint.is-error { color: #b4523f; }
+
+/* 头像叠放：一排小头像 + 一个 +N */
+.avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 6px;
+}
+.avatar-stack .avatar {
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  background: linear-gradient(150deg, #e7ebf1, #d6dce5);
+  color: var(--ink-2);
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+}
+.avatar-stack .avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-stack .avatar.is-more {
+  background: rgba(17, 20, 24, 0.06);
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* ============================================================
+   按钮体系：五型 × 三尺寸 + 图标 + 加载
+   新代码统一用 .btn + 修饰类；老的 .btn-primary / .btn-ghost /
+   .rail-btn / .publish 继续可用，不受影响。
+   ============================================================ */
+:root {
+  --btn-h-sm: 32px;
+  --btn-h: 40px;
+  --btn-h-lg: 48px;
+  --btn-px-sm: 14px;
+  --btn-px: 24px;
+  --btn-px-lg: 30px;
+  --btn-fs-sm: 12.5px;
+  --btn-fs: 14px;
+  --btn-fs-lg: 15.5px;
+  --btn-danger: #b4453b;
+}
+
+.btn {
+  min-height: var(--btn-h);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.btn--secondary { background: rgba(17, 20, 24, 0.06); color: var(--ink); }
+.btn--secondary:hover { background: rgba(17, 20, 24, 0.1); }
+.btn--outline { background: rgba(255, 255, 255, 0.72); border-color: var(--line-2); color: var(--ink-2); }
+.btn--outline:hover { background: #fff; box-shadow: var(--sh-sm); }
+.btn--ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn--ghost:hover { color: var(--ink); background: rgba(17, 20, 24, 0.05); }
+.btn--danger { background: var(--btn-danger); color: #fff; }
+.btn--danger:hover { box-shadow: 0 10px 24px -12px rgba(180, 69, 59, 0.55); }
+
+.btn--sm { min-height: var(--btn-h-sm); padding: 0 var(--btn-px-sm); font-size: var(--btn-fs-sm); gap: 6px; }
+.btn--lg { min-height: var(--btn-h-lg); padding: 0 var(--btn-px-lg); font-size: var(--btn-fs-lg); }
+.btn--icon { width: var(--btn-h); padding: 0; flex: none; }
+.btn--icon.btn--sm { width: var(--btn-h-sm); }
+.btn--icon.btn--lg { width: var(--btn-h-lg); }
+.btn--block { width: 100%; }
+
+/* 加载态：不换字，只在前面转一个小圈，按钮宽度不跳 */
+.btn.is-busy { pointer-events: none; }
+.btn.is-busy::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+  border-top-color: transparent;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .btn.is-busy::before { animation-duration: 2s; }
+}
+
+/* ============================================================
+   样板：成果卡片（只改这一块，先看效果）
+   删掉“卡片上浮 + 阴影放大 + 图标放大”那套三个同时动的做法，
+   换成一张照片从纸袋里被抽出一指宽：只动照片，卡片和文字全静。
+   ============================================================ */
+.work {
+  transform: none;
+  transition: box-shadow 0.2s linear;
+}
+.work:hover { transform: none; box-shadow: var(--sh-sm); }
+
+.plate { transition: box-shadow 0.38s cubic-bezier(0.16, 0.84, 0.3, 1); }
+.work:hover .plate { box-shadow: inset 0 -12px 20px -16px rgba(21, 29, 44, 0.5); }
+
+.plate-img { transition: transform 0.38s cubic-bezier(0.16, 0.84, 0.3, 1); }
+.work:hover .plate-img { transform: translateY(-7px); }
+
+/* 没有封面的占位卡：字块跟着抽出来，但不放大 */
+.work:hover .plate .glyph { transform: translateY(-6px); color: rgba(17, 20, 24, 0.28); }
+
+@media (prefers-reduced-motion: reduce) {
+  .plate,
+  .plate-img { transition: none; }
+  .work:hover .plate-img,
+  .work:hover .plate .glyph { transform: none; }
+}
+
+/* ============================================================
+   第一刀：去光、去抬
+   按钮不再上浮、图标不再横移；导航「加入」那个青色泛光拿掉。
+   只保留颜色和描边的变化——这才是状态反馈。
+   ============================================================ */
+.btn:hover,
+.btn-primary:hover,
+.btn-ghost:hover { transform: none; }
+.btn:hover svg { transform: none; }
+.btn-primary:hover { box-shadow: var(--sh-md); }
+.btn-ghost:hover { box-shadow: var(--sh-sm); }
+
+.nav-links a.nav-cta::after { display: none; }
+.nav-links a.nav-cta:hover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================================
+   第二刀：收时长、去抬
+   时长只允许三档：120 状态 / 220 出现 / 380 转场。
+   卡片一律不再上浮，只换阴影和描边。
+   ============================================================ */
+:root {
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 380ms;
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.member:hover,
+.core-card:hover,
+.machine:hover,
+.seat:hover,
+.u-card:hover {
+  transform: none;
+  box-shadow: var(--sh-sm);
+}
+.publish:hover { transform: none; }
+.topic-link:hover { transform: none; }
+
+.member,
+.core-card,
+.machine,
+.seat,
+.u-card {
+  transition: box-shadow var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft),
+    transform var(--dur-base) var(--ease-soft);
+}
+
+/* ---------- 首页唯一的主角动作：站标那一笔 ---------- */
+.mark.is-drawing path {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: mark-draw 820ms cubic-bezier(0.16, 0.84, 0.3, 1) forwards;
+}
+@keyframes mark-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mark.is-drawing path { animation: none; stroke-dashoffset: 0; }
+}
+
+/* 首页入口卡：也不上浮，只留阴影加深 */
+.entry:hover,
+.entry:focus-visible { transform: none; }
+
+/* ============================================================
+   第三刀：列表行与零碎位移
+   整行不再平移，只保留颜色、背景、箭头这类方向提示。
+   ============================================================ */
+.post-row:hover .when,
+.post-row:hover > div,
+.event:hover .date,
+.event:hover > div,
+.thanks li:hover b,
+.thanks li:hover span { transform: none; }
+
+.drate-stars button:hover { transform: none; }
+.pm-actions .btn-primary:hover { transform: none; }
+
+/* ============================================================
+   入场：从 8px + 一点柔焦
+   原来是从下 16px 硬移，现在位移减半，落位时把模糊一起收掉，
+   看起来像“对上焦”，而不是“滑上来”。
+   ============================================================ */
+@keyframes reveal-rise {
+  from { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.js [data-reveal].is-in {
+  animation: reveal-rise var(--dur-slow, 380ms) var(--ease-soft, ease) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal].is-in { animation: none; }
+}
+
+/* ============================================================
+   默认背景：磨砂玻璃
+   方向是“一块压在灯前的磨砂玻璃”，不是“极光”。
+   做法：
+   1) 颜色全部去饱和，只用雾蓝、雾粉这种被白冲淡的色
+   2) 光晕半径拉大、中心移出画面，看到的是“光”，不是“斑”
+   3) 顶部一道厚白，像玻璃上沿的漫射
+   4) 颗粒两层，细砂打底、粗砂破平
+   5) 不再用 body::after 的第二层光，避免两层叠加发闷
+   ============================================================ */
+html {
+  background-color: #eef3f8;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='fg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23fg)' opacity='0.38'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cfilter id='cg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.18' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='720' height='720' filter='url(%23cg)' opacity='0.14'/%3E%3C/svg%3E"),
+    radial-gradient(140% 96% at 50% -32%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 64%),
+    radial-gradient(96% 74% at 6% 2%, rgba(200, 221, 243, 0.5), rgba(200, 221, 243, 0) 60%),
+    radial-gradient(92% 70% at 94% 98%, rgba(247, 216, 229, 0.46), rgba(247, 216, 229, 0) 62%),
+    linear-gradient(180deg, #eef4fa 0%, #fafcfd 46%, #fdf3f7 100%);
+  background-blend-mode: soft-light, soft-light, normal, normal, normal, normal;
+  background-size: 240px 240px, 720px 720px, auto, auto, auto, auto;
+  background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+
+/* 光已经都在 html 上了，body 那层不再叠 */
+body::after { display: none; }

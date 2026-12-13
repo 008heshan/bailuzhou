@@ -1156,7 +1156,7 @@
     if (body.length < 8) { sayTicket(copy('help_labels.ticket_short_body', '详细说明再写几句。'), false); form.elements.body.focus(); return; }
 
     const btn = $('#ticketSubmit');
-    if (btn) { btn.disabled = true; btn.textContent = copy('help_labels.ticket_sending', '正在提交…'); }
+    if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
 
     const note = TOPICS[pickState.topic] || '其他';
     const fullBody = '【类型】' + note + (contact ? '\n【联系方式】' + contact : '') + '\n\n' + body;
@@ -1174,7 +1174,7 @@
       res = { error: err };
     }
 
-    if (btn) { btn.disabled = false; btn.textContent = copy('help_ticket.submit', '提交工单'); }
+    if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); }
 
     if (!res || res.error) {
       sayTicket(friendlyError(res && res.error && res.error.message), false);
@@ -1261,6 +1261,29 @@
     m.hidden = false;
   };
 
+  /* 字段级错误：哪一格错了就在哪一格下面写，别只往表单底部塞一行 */
+  const fieldError = (form, name, text) => {
+    const input = form && form.elements ? form.elements[name] : null;
+    if (!input) return;
+    const wrap = input.closest('.hf') || input.parentElement;
+    if (!wrap) return;
+    wrap.classList.toggle('is-invalid', !!text);
+    if (text) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    let err = wrap.querySelector('.hf-err');
+    if (!text) {
+      if (err) { err.textContent = ''; err.hidden = true; }
+      return;
+    }
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'hf-err';
+      wrap.appendChild(err);
+    }
+    err.textContent = text;
+    err.hidden = false;
+  };
+
   const submitForm = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -1276,11 +1299,11 @@
 
     const title = String(form.elements.title.value || '').trim();
     const body = String(form.elements.body.value || '').trim();
-    if (!title) { sayForm(copy('help_labels.form_no_title', '标题不能空着。'), false); form.elements.title.focus(); return; }
-    if (body.length < 6) { sayForm(copy('help_labels.form_short_body', '详细说明再写几句，别让人只能猜。'), false); form.elements.body.focus(); return; }
+    if (!title) { fieldError(form, 'title', copy('help_labels.form_no_title', '标题不能空着。')); form.elements.title.focus(); return; }
+    if (body.length < 6) { fieldError(form, 'body', copy('help_labels.form_short_body', '详细说明再写几句，别让人只能猜。')); form.elements.body.focus(); return; }
 
     const btn = $('#pubSubmit');
-    if (btn) { btn.disabled = true; btn.textContent = copy('help_labels.form_sending', '正在发出…'); }
+    if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
 
     const payload = {
       user_id: st.session.user.id,
@@ -1303,7 +1326,7 @@
       error = err;
     }
 
-    if (btn) { btn.disabled = false; btn.textContent = copy('help_hall.submit', '发出信号'); }
+    if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); }
 
     if (error) {
       sayForm(friendlyError(error.message), false);
@@ -1662,7 +1685,13 @@
       });
     });
 
-    if (formEl) formEl.addEventListener('submit', submitForm);
+    if (formEl) {
+      formEl.addEventListener('submit', submitForm);
+      formEl.addEventListener('input', (e) => {
+        const named = e.target.closest('[name]');
+        if (named) fieldError(formEl, named.name, '');
+      });
+    }
   };
 
   /* ---------- 动效 ---------- */

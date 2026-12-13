@@ -4236,3 +4236,123 @@ html.is-shell, html.is-shell body { overflow: hidden; }
   border: 0;
   background: #f6f7f9;
 }
+
+/* ============================================================
+   玻璃遮罩：整站背景（深色版）
+   深蓝黑打底，左上一点冷光、右下一点暖光，像一层烟熏玻璃
+   ============================================================ */
+html {
+  background-color: #07080a;
+  background-image:
+    radial-gradient(42vw 42vw at 10% -4%, rgba(62, 92, 128, 0.42), rgba(62, 92, 128, 0) 66%),
+    radial-gradient(44vw 44vw at 92% 102%, rgba(120, 66, 84, 0.34), rgba(120, 66, 84, 0) 68%),
+    radial-gradient(120% 90% at 18% -8%, #141d29 0%, rgba(20, 29, 41, 0) 58%),
+    linear-gradient(180deg, #0a0e14 0%, #07080a 48%, #0c0a0e 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+body { background: transparent; }
+
+/* ============================================================
+   背景改版：去色带 + 磨砂（深色版）
+   暗色渐变最容易出色带，这里垫一层颗粒用 overlay 混进去，
+   再压一层很淡的白雾，看起来像烟熏磨砂玻璃
+   ============================================================ */
+html {
+  background-color: #07080a;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E"),
+    radial-gradient(70vw 50vw at 50% -16%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(42vw 42vw at 10% -4%, rgba(62, 92, 128, 0.44), rgba(62, 92, 128, 0) 66%),
+    radial-gradient(44vw 44vw at 92% 102%, rgba(120, 66, 84, 0.36), rgba(120, 66, 84, 0) 68%),
+    radial-gradient(120% 90% at 18% -8%, #141d29 0%, rgba(20, 29, 41, 0) 58%),
+    linear-gradient(180deg, #0a0e14 0%, #07080a 48%, #0c0a0e 100%);
+  background-blend-mode: overlay, normal, normal, normal, normal, normal;
+  background-size: 160px 160px, auto, auto, auto, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+
+/* 房间条上的头像叠放 */
+.mr-stack { display: inline-flex; align-items: center; padding-left: 6px; }
+.mr-stack[hidden] { display: none; }
+.mr-stack span {
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border-radius: 50%;
+  border: 1.5px solid #10161f;
+  background: linear-gradient(150deg, #2b3543, #1a222d);
+  color: var(--ink);
+  font-size: 10px;
+  display: inline-grid;
+  place-items: center;
+}
+.mr-stack span.is-more {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-family: var(--mono);
+}
+@media (max-width: 640px) {
+  .mr-stack { display: none; }
+}
+
+/* 按钮体系（音乐站）：同样的类名，换成琥珀色主题 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+.btn--primary { background: var(--amber); color: #17110a; }
+.btn--primary:hover { box-shadow: 0 10px 26px -14px rgba(216, 178, 107, 0.7); }
+.btn--secondary { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.btn--outline { border-color: var(--line); color: var(--ink); }
+.btn--ghost { color: var(--muted); }
+.btn--ghost:hover { color: var(--ink); }
+.btn--danger { background: #a5503f; color: #fff; }
+.btn--sm { min-height: 30px; padding: 0 13px; font-size: 11.5px; gap: 6px; }
+.btn--lg { min-height: 44px; padding: 0 26px; font-size: 14px; }
+.btn--icon { width: 38px; padding: 0; flex: none; }
+.btn:disabled,
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn.is-busy { pointer-events: none; }
+.btn.is-busy::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+  border-top-color: transparent;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* 按钮体系的音乐站补充：方角变体与“当前项” */
+.btn--rect { border-radius: 10px; }
+.btn.is-on { background: var(--amber); border-color: var(--amber); color: #17110a; }
+.btn.is-on:hover { color: #17110a; }
+
+/* ============================================================
+   第三刀：播放器
+   按钮和封面不再缩放/上浮，只换颜色与描边。
+   ============================================================ */
+.ctrl:hover,
+.ctrl.play:hover { transform: none; }
+.track-row:hover .track-text { transform: none; }
+.track-row:hover .track-cover-fallback { transform: none; }
+.discover-card:hover .discover-cover img { transform: none; }
+.player-cover:hover { transform: none; }

@@ -22,7 +22,7 @@ const sectionOf = (rel) => {
 };
 
 const fill = (tpl, current) => tpl.replace(/\{\{CUR_([A-Z]+)\}\}/g, (m, name) =>
-  name.toLowerCase() === current ? ' class="is-current"' : '');
+  name.toLowerCase() === current ? ' class="is-current" aria-current="page"' : '');
 
 const pages = [];
 const walk = (dir) => {

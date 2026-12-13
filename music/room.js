@@ -32,6 +32,7 @@ import { trackKey } from './track-utils.js';
     barName: $('#mrBarName'),
     barMeta: $('#mrBarMeta'),
     barTrack: $('#mrBarTrack'),
+    stack: $('#mrStack'),
     barPlay: $('#mrBarPlay'),
     barLeave: $('#mrBarLeave'),
   };
@@ -87,7 +88,7 @@ import { trackKey } from './track-utils.js';
 
   const fetchRooms = async () => {
     const res = await fetch(
-      API + '/rest/v1/music_rooms?select=id,name,host_id,host_name,playing,created_at,music_room_members(user_id,last_seen)'
+      API + '/rest/v1/music_rooms?select=id,name,host_id,host_name,playing,created_at,music_room_members(user_id,name,last_seen)'
         + '&ended_at=is.null&order=created_at.desc&limit=8',
       { headers: HEADERS, cache: 'no-store' }
     );
@@ -155,15 +156,34 @@ import { trackKey } from './track-utils.js';
     }).length;
   };
 
+  /* 头像叠放：先给三张脸，剩下的收成 +N */
+  const paintStack = (row) => {
+    const box = els.stack;
+    if (!box) return;
+    const now = Date.now();
+    const list = (Array.isArray(row && row.music_room_members) ? row.music_room_members : [])
+      .filter((m) => now - new Date(m.last_seen || 0).getTime() < 60000);
+    if (!list.length) { box.innerHTML = ''; box.hidden = true; return; }
+    const shown = list.slice(0, 3);
+    const rest = list.length - shown.length;
+    box.hidden = false;
+    box.innerHTML = shown.map((m) => {
+      const name = String(m.name || '岛').trim() || '岛';
+      return '<span>' + esc(name.charAt(0)) + '</span>';
+    }).join('') + (rest > 0 ? '<span class="is-more">+' + rest + '</span>' : '');
+  };
+
   const paintBar = (row) => {
     if (!els.bar) return;
     if (!row) {
       els.bar.hidden = true;
+      paintStack(null);
       document.documentElement.classList.remove('is-in-room');
       return;
     }
     els.bar.hidden = false;
     document.documentElement.classList.add('is-in-room');
+    paintStack(row);
     if (els.barName) els.barName.textContent = row.name || '一起听';
     if (els.barMeta) {
       const n = online(row);
@@ -202,7 +222,7 @@ import { trackKey } from './track-utils.js';
         '<div class="mr-row-main"><b>' + esc(r.name || '一起听') + '</b>' +
           '<span>' + esc(r.host_name || '岛民') + ' 主持 · ' + n + ' 人在听' +
           (r.playing ? ' · 正在放' : ' · 暂停中') + '</span></div>' +
-        '<button class="mr-join' + (mine ? ' is-on' : '') + '" type="button" data-join="' + esc(r.id) + '">' +
+        '<button class="btn btn--outline btn--sm' + (mine ? ' is-on' : '') + '" type="button" data-join="' + esc(r.id) + '">' +
           (mine ? '回到房间' : '加入') + '</button>' +
       '</div>';
     }).join('');
